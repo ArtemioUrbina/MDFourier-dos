@@ -26,6 +26,8 @@ void opl_note_on_raw(uint8_t channel, uint8_t block, uint16_t fnum);
 void opl_note_set(uint8_t channel, uint8_t block, uint16_t fnum);
 void opl_key_on(uint8_t channel);
 void opl_note_off(uint8_t channel);
+/* Key on at one chip of two, its frequency already set */
+void opl_key_on_port(uint16_t port, uint8_t channel);
 
 #define OPL_PAN_LEFT        0x10
 #define OPL_PAN_RIGHT       0x20
@@ -37,6 +39,8 @@ void opl_note_off(uint8_t channel);
 #define OPL_DEPTH_VIB_DEEP  0x40
 
 void opl_set_pan(uint8_t channel, uint8_t pan);
+/* Pan now, for the SINE instrument */
+void opl_pan_sine(uint8_t channel, uint8_t pan);
 void opl_set_mod_level(uint8_t channel, uint8_t level);
 void opl_set_feedback(uint8_t channel, uint8_t feedback);
 void opl_set_carrier_mult(uint8_t channel, uint8_t mult);

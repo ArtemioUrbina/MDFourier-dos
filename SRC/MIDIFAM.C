@@ -78,7 +78,7 @@ midi_family_t midifam_gs = {
     midifam_gs_drum_setup, NULL
 };
 
-/* ---- XG, as GM with its own reset, no Yamaha measured yet ---- */
+/* ---- XG, as GM with its own reset. An MU2000EX plays it as GM ---- */
 
 uint8_t midifam_xg_on[] = { 0xF0, 0x43, 0x10, 0x4C, 0x00, 0x00, 0x7E, 0x00, 0xF7 };
 

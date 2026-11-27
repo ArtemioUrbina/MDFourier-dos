@@ -15,7 +15,7 @@ midi_set_t midi_sets[MIDISET_COUNT] = {
         { "Woodwind", 73, 60, 96 },     /* Flute */
         { "Mallet",   12, 48, 84 },     /* Marimba */
         { "Plucked",  46, 31, 91 },     /* Orchestral Harp */
-        { "Synth",    62, 36, 96 } },   /* Synth Brass 1 */
+        { "Synth",    81, 36, 96 } },   /* Lead 2 (sawtooth) */
       { 49, 46, 36, 38, 42, 37, 63, 75 }, 0, NULL, NULL },
     { "MT-32", "MT32", PROFILE_MT32_NAME, PROFILE_MT32_FILE, {
         { "Strings",  48, 36, 96 },     /* Str Sect 1 */

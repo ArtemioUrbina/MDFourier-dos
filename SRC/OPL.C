@@ -45,34 +45,62 @@ void opl3_set_new_mode(int on)
  * AdLib timer test: start timer 1, wait for it
  * and check the status register flags
  */
-int opl_detect() {
+int opl_timer_test(uint16_t port) {
     uint8_t status1, status2;
-    int found;
 
     /* select timer control reg, mask both timers */
-    opl_write(0x04, 0x60);
+    opl_write_port(port, 0x04, 0x60);
     /* reset IRQ */
-    opl_write(0x04, 0x80);
-    status1 = (uint8_t)inp(opl_port);
+    opl_write_port(port, 0x04, 0x80);
+    status1 = (uint8_t)inp(port);
 
     /* timer 1 data register */
-    opl_write(0x02, 0xFF);
+    opl_write_port(port, 0x02, 0xFF);
     /* unmask + start timer 1 */
-    opl_write(0x04, 0x21);
+    opl_write_port(port, 0x04, 0x21);
     /* let timer 1 expire, 80us and margin */
     pit_delay_us(90);
-    status2 = (uint8_t)inp(opl_port);
+    status2 = (uint8_t)inp(port);
 
     /* cleanup */
-    opl_write(0x04, 0x60);
-    opl_write(0x04, 0x80);
+    opl_write_port(port, 0x04, 0x60);
+    opl_write_port(port, 0x04, 0x80);
 
-    found = ((status1 & 0xE0) == 0x00) && ((status2 & 0xE0) == 0xC0);
+    return ((status1 & 0xE0) == 0x00) && ((status2 & 0xE0) == 0xC0);
+}
+
+int opl_detect() {
+    int found = opl_timer_test(opl_port);
 
     /* OPL3 reads status bits 1-2 as 0, OPL2 reads them as 1 */
     opl3_found = found && ((inp(opl_port) & 0x06) == 0x00);
 
     return found;
+}
+
+/*
+ * SB Pro 1: two OPL2, left at base, right at base + 2, both at 0x388.
+ * The right chip's timer must not show on the left: a card that decodes
+ * base + 2 as base has one chip. A CT1330A plays the right chip but
+ * reads FFh there, no status
+ */
+int opl_dual_detect(uint16_t base) {
+    uint16_t right = (uint16_t)(base + 2);
+    uint8_t  left_status;
+
+    if (!opl_timer_test(base))
+        return 0;
+    if (!opl_timer_test(right))
+        return inp(right) == 0xFF;
+
+    opl_write_port(right, 0x02, 0xFF);
+    opl_write_port(right, 0x04, 0x21);
+    pit_delay_us(90);
+    left_status = (uint8_t)inp(base);
+    opl_write_port(right, 0x04, 0x60);
+    opl_write_port(right, 0x04, 0x80);
+
+    return (left_status & 0xE0) == 0x00;
 }
 
 /*

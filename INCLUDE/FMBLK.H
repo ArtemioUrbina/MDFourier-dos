@@ -19,8 +19,10 @@ typedef enum {
 #define FMBLK_TREMOLO_STEPS     2   /* 1 and 4.8 dB */
 #define FMBLK_VIBRATO_STEPS     2   /* 7 and 14 cents */
 #define FMBLK_WAVE_STEPS        8   /* waveforms 0-7, OPL2 plays 4-7 as 0-3 */
+#define FMBLK_SEP_STEPS         3   /* left, right, both */
 
-void fmblk_init(int stereo);
+/* dual_base: two OPL2, left there, right at + 2, 0 if not */
+void fmblk_init(int stereo, uint16_t dual_base);
 
 void fmblk_ref_prepare();
 void fmblk_watermark_prepare(int mixer_ok);
@@ -32,6 +34,8 @@ void fmblk_sweep(unsigned frames, unsigned stride);
 unsigned fmblk_sweep_steps(unsigned stride);
 void fmblk_sine_sweep(unsigned frames);
 void fmblk_steps(fmblk_steps_t kind, unsigned steps, unsigned frames);
+/* SINE instrument at 1 kHz, centered on a mono chip */
+void fmblk_separation(unsigned frames);
 
 void fmblk_filler_on();
 void fmblk_filler_off();

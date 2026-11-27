@@ -33,9 +33,12 @@
 
 /* OPL3: left and right on two channels */
 int fmblk_stereo;
+/* SB Pro 1: left chip here, right at + 2 */
+uint16_t fmblk_dual_base;
 
-void fmblk_init(int stereo) {
+void fmblk_init(int stereo, uint16_t dual_base) {
     fmblk_stereo = stereo;
+    fmblk_dual_base = dual_base;
 }
 
 /* Load the SINE instrument and the reference frequency */
@@ -224,6 +227,37 @@ void fmblk_steps(fmblk_steps_t kind, unsigned steps, unsigned frames) {
     fmblk_note_off();
     if (kind == FMBLK_TREMOLO || kind == FMBLK_VIBRATO)
         opl_set_lfo_depth(0);
+}
+
+/* Separation: one channel, left, right, both. Two OPL2 key one chip,
+ * then the other, then both at 0x388 */
+uint8_t fmblk_sep_pan[FMBLK_SEP_STEPS] = {
+    OPL_PAN_LEFT, OPL_PAN_RIGHT, OPL_PAN_CENTER
+};
+
+void fmblk_sep_on(void *context, int step) {
+    (void)context;
+    if (fmblk_stereo)
+        opl_pan_sine(FM_CHANNEL, fmblk_sep_pan[step]);
+    if (fmblk_dual_base && step < 2) {
+        opl_note_set(FM_CHANNEL, WM_OK_BLOCK, WM_OK_FNUM);
+        opl_key_on_port((uint16_t)(fmblk_dual_base + 2 * step), FM_CHANNEL);
+    } else
+        opl_note_on_raw(FM_CHANNEL, WM_OK_BLOCK, WM_OK_FNUM);
+}
+
+void fmblk_sep_off(void *context, int step) {
+    (void)context;
+    (void)step;
+    opl_note_off(FM_CHANNEL);
+}
+
+void fmblk_separation(unsigned frames) {
+    if (seq_stopped())
+        return;
+
+    seq_block(FMBLK_SEP_STEPS, frames, NULL, fmblk_sep_on, fmblk_sep_off, NULL);
+    opl_note_off(FM_CHANNEL);
 }
 
 /* Filler, -15 dB at 440 Hz */

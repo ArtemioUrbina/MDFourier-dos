@@ -6,7 +6,7 @@ Pure DOS is the reference. A Windows 3.x/9x DOS box also works, with looser timi
 
 It detects and plays using:
 
-- **FM**: OPL2, OPL3 and OPL3 clones (OPL3-SAx, ESS ESFM)
+- **FM**: OPL2, the two OPL2 of the SB Pro 1, OPL3 and OPL3 clones (OPL3-SAx, ESS ESFM)
 - **PCM 8-bit mono**: any Sound Blaster DSP, 1.xx and up; at 44 kHz in high-speed mode on DSP 2.01 and up
 - **ADPCM 4, 2.6 and 2-bit**: Creative DSPs 1.xx to 4.xx, in the CMS sequence; probed first, clones may not have it
 - **PCM 8-bit stereo**: DSP 3.xx and 4.xx
@@ -21,8 +21,8 @@ On Crystal CS4236/CS4237B codecs (Orpheus II and others), MDF sets the codec's F
 
 | Sequence | Option | Contents | Length at 70 Hz |
 |---|---|---|---:|
-| FM and PCM | none | sync, chip ID, FM sweeps and steps, PCM mono and high-speed mono with and without the SB Pro output filter, stereo and 16-bit | ~122 s |
-| CMS | `/C` | sync from FM, or CMS on a Game Blaster; FM chip ID, sweep and levels; CMS notes, levels, voices, separation, noise, envelopes; ADPCM 4, 2.6 and 2-bit; PCM 8-bit mono | ~95 s |
+| FM and PCM | none | sync, chip ID, FM sweeps, steps and separation, PCM mono and high-speed mono with and without the SB Pro output filter, stereo and 16-bit | ~123 s |
+| CMS | `/C` | sync from FM, or CMS on a Game Blaster; FM chip ID, sweep, levels and separation; CMS notes, levels, voices, separation, noise, envelopes; ADPCM 4, 2.6 and 2-bit; PCM 8-bit mono | ~96 s |
 
 ## Usage
 
@@ -64,7 +64,7 @@ The values below were measured with MDFourier on real hardware, using `-j` for a
 | Yamaha Audician 32 Plus | OPL3-SAx | 5978.3547 Hz | 49519.3937 Hz |
 | Compaq ES1869 | ESS ESFM | 5991.0690 Hz | 49624.7075 Hz |
 
-The Orpheus II (CS4237B) plays SB Pro stereo with left and right swapped against an SB16 and an OPL3-SAx, with or without the silent byte before the transfer. MDF records it as the card plays it. Its 16-bit stereo, played through the codec, comes out in order.
+The Orpheus II (CS4237B) plays SB Pro stereo with left and right swapped against an SB16 and an OPL3-SAx, with or without the silent byte before the transfer. MDF records it as the card plays it. Its 16-bit stereo, played through the codec, and its FM come out in order in the same take.
 
 Other cards it is being tested with: Sound Blaster 2.0 with CMS chips, ESS Solo-1, SB Live! SB0100, Montego II (Vortex 2), SB16 Vibra CT2960, Audigy 2 ZS and CMI8738.
 
@@ -82,6 +82,6 @@ Needs a 386DX-33 with cache or faster, with the CPU caches enabled: the main seq
 
 ## AI assistance
 
-Some of the code and documentation is written with the help of Claude, working from my design and direction. I am not an expert in DOS programming, but I have learned a lot over the past four months.
+Some of the code and documentation is written after learning using Claude. I am not an expert in DOS programming, amd I have learned a lot over the past months while writting this.
 
-I take the time to read, review and understand every change, rewrite it where needed, and test it on real hardware. My aim is not speed, but understanding and results that are as correct as I can make them.
+I take the time to read, review and understand every change, rewrite and restructure all the code when needed, and test it on real hardware. My aim is not speed, but understanding and results that are as correct as I can make them.

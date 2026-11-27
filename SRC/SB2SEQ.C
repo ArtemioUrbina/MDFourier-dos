@@ -191,7 +191,7 @@ int sb2seq_run(caps_t *caps) {
     sb2seq_mixer_ok = caps->mixer_ok;
 
     if (sb2seq_fm)
-        fmblk_init(caps->fm == CAPS_FM_OPL3);
+        fmblk_init(caps->fm == CAPS_FM_OPL3, caps->fm_dual_base);
     if (sb2seq_cms)
         cms_reset();
 
@@ -231,6 +231,13 @@ int sb2seq_run(caps_t *caps) {
     /* FM LEVEL */
     sb2seq_gap(SILENCE_FRAMES, PREP_FM_SINE);
     sb2seq_fm_steps(FMBLK_LEVEL, FMBLK_LEVEL_STEPS, FM_STEP_FRAMES);
+
+    /* FM SEPARATION: left, right, both */
+    sb2seq_gap(SILENCE_FRAMES, PREP_FM_SINE);
+    if (sb2seq_fm)
+        fmblk_separation(FM_STEP_FRAMES);
+    else
+        sb2seq_filler(FMBLK_SEP_STEPS, FM_STEP_FRAMES);
 
     /* CMSCLK: the CMS reference tone, chip ID */
     if (sb2seq_cms)

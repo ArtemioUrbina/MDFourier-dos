@@ -42,14 +42,14 @@
 #define EXIT_NO_MIDI    9   /* /M: no MPU-401 answered */
 
 int timing_test(double hz);
-void main_probe_fm(caps_t *caps);
+void main_probe_fm(caps_t *caps, int sb_port);
 void main_nothing_to_play(caps_t *caps, blaster_cfg_t *cfg, int cms_mode);
 int main_midi_option(char *arg);
 int main_midi(blaster_cfg_t *cfg);
 
 int main(int argc, char *argv[]) {
     blaster_cfg_t cfg;
-    caps_t        caps = { CAPS_FM_NONE, CMS_NONE, 0, 0, { 0, 0 }, 0, 0, 0, 0, MIXER_UNKNOWN, 0 };
+    caps_t        caps = { CAPS_FM_NONE, CMS_NONE, 0, 0, { 0, 0 }, 0, 0, 0, 0, MIXER_UNKNOWN, 0, 0 };
     double        hz;
     int           i, set_mixer = 1, report_only = 0, result;
     int           bad_option = 0;
@@ -59,7 +59,7 @@ int main(int argc, char *argv[]) {
     int           game_blaster;       /* CMS at BLASTER A, no DSP nor mixer */
     int           midi_mode = 0;
 
-    printf("MDFourier DOS 0.96 [240p Test Suite Fourier Audio compare tool]\n");
+    printf("MDFourier DOS 0.97 [240p Test Suite Fourier Audio compare tool]\n");
     printf("Artemio Urbina 2026 free software under GPL http://junkerhq.net/MDFourier\n");
 
     /* Ctrl-C or Ctrl-Break would end us without the exit handlers, IRQ
@@ -252,7 +252,7 @@ int main(int argc, char *argv[]) {
     }
 
     /* FM gives the sync, or CMS with /C. Without either stop here */
-    main_probe_fm(&caps);
+    main_probe_fm(&caps, cfg.port);
     if (caps.fm == CAPS_FM_NONE && (!cms_mode || caps.cms == CMS_NONE)) {
         main_nothing_to_play(&caps, &cfg, cms_mode);
         return EXIT_NO_FM;
@@ -378,14 +378,24 @@ int main(int argc, char *argv[]) {
 }
 
 /* OPL2/OPL3 at 0x388, set up for the sequence when found */
-void main_probe_fm(caps_t *caps) {
+void main_probe_fm(caps_t *caps, int sb_port) {
     printf(" FM: Probing (OPL2/3 FM)... ");
     if (!opl_detect()) {
         printf("not found at 0x%03X\n", opl_port);
         return;
     }
     caps->fm = opl_is_opl3() ? CAPS_FM_OPL3 : CAPS_FM_OPL2;
-    printf("found (%s)\n", caps->fm == CAPS_FM_OPL3 ? "OPL3" : "OPL2");
+
+    /* Two OPL2 only behind an SB Pro 1 DSP, base + 2 is OPL3's bank 1 */
+    if (caps->fm == CAPS_FM_OPL2 && caps->dsp && caps->dsp_version.major == 3 &&
+        !caps->dsp_ess && sb_port != -1 && opl_dual_detect((uint16_t)sb_port))
+        caps->fm_dual_base = (uint16_t)sb_port;
+
+    if (caps->fm_dual_base)
+        printf("found (dual OPL2, left 0x%03X, right 0x%03X)\n",
+               caps->fm_dual_base, caps->fm_dual_base + 2);
+    else
+        printf("found (%s)\n", caps->fm == CAPS_FM_OPL3 ? "OPL3" : "OPL2");
     opl_init();
 
     /* OPL3 and compatibles */

@@ -25,6 +25,8 @@ typedef struct {
 
     int           mixer;            /* MIXER_UNKNOWN, MIXER_WARN, MIXER_OK or MIXER_NONE */
     int           mixer_ok;         /* the mixer was verified, recorded in the watermark tone */
+
+    uint16_t      fm_dual_base;     /* SB Pro 1: two OPL2, left here, right at +2. 0 if not */
 } caps_t;
 
 #endif

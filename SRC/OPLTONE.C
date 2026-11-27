@@ -98,6 +98,16 @@ void opl_set_pan(uint8_t channel, uint8_t pan)
     opl_c0_pan[channel] = pan;
 }
 
+/* SINE's 0xC0 is FM, no feedback, so the pan is all of it */
+void opl_pan_sine(uint8_t channel, uint8_t pan)
+{
+    if (channel > 8)
+        return;
+
+    opl_c0_pan[channel] = pan;
+    opl_write((uint8_t)(0xC0 + channel), pan);
+}
+
 
 /*
  * Fnum = freq * 2^(20-Block) / 49716, rounded, lowest Block with Fnum <= 1023.
@@ -154,6 +164,15 @@ void opl_key_on(uint8_t channel)
 
     opl_write((uint8_t)(0xB0 + channel),
               (uint8_t)(OPL_KEY_ON | opl_b0_shadow[channel]));
+}
+
+void opl_key_on_port(uint16_t port, uint8_t channel)
+{
+    if (channel > 8)
+        return;
+
+    opl_write_port(port, (uint8_t)(0xB0 + channel),
+                   (uint8_t)(OPL_KEY_ON | opl_b0_shadow[channel]));
 }
 
 void opl_note_on_raw(uint8_t channel, uint8_t block, uint16_t fnum)

@@ -161,7 +161,7 @@ int mdf_end_sequence() {
 
 int mdf_run_full_test(caps_t *caps) {
     /* The OPL3 plays the right side on its own channel */
-    fmblk_init(caps->fm == CAPS_FM_OPL3);
+    fmblk_init(caps->fm == CAPS_FM_OPL3, caps->fm_dual_base);
     fmblk_ref_prepare();
 
     /* Next PCM step, a chunk per frame */
@@ -210,6 +210,10 @@ int mdf_run_full_test(caps_t *caps) {
     /* WAVE */
     mdf_gap(SILENCE_FRAMES, PREP_SINE);
     fmblk_steps(FMBLK_WAVE, FMBLK_WAVE_STEPS, STEP_FRAMES);
+
+    /* FM SEPARATION: left, right, both */
+    mdf_gap(SILENCE_FRAMES, PREP_SINE);
+    fmblk_separation(STEP_FRAMES);
 
     /* PCM, 8-bit mono */
     if (!seq_stopped())
