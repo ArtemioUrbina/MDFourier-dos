@@ -5,6 +5,8 @@
 #include "midiset.h"
 #include "midi.h"
 #include "pit.h"
+#include "log.h"
+#include "version.h"
 
 /* Channel 2, the MT-32's first part, GM/GS/XG play any */
 #define MIDIFAM_CHANNEL     1
@@ -162,17 +164,25 @@ void midifam_roland_checksum(uint8_t *message, unsigned length) {
 /* Not measured, generous */
 #define MT32_MEMORY_WAIT_US  MIDIFAM_RESET_US
 
-/* LCD, 20 characters at 20 00 00 */
-uint8_t midifam_mt32_display[] = {
-    0xF0, 0x41, 0x10, 0x16, 0x12, 0x20, 0x00, 0x00,
-    ' ', 'M', 'D', 'F', 'o', 'u', 'r', 'i', 'e', 'r', ' ',
-    'D', 'O', 'S', ' ', '0', '.', '9', '6', ' ',
-    0, 0xF7
+/* LCD, 20 characters at 20 00 00, the text put in at setup */
+#define MT32_LCD_CHARS  20
+
+uint8_t midifam_mt32_display[8 + MT32_LCD_CHARS + 2] = {
+    0xF0, 0x41, 0x10, 0x16, 0x12, 0x20, 0x00, 0x00
 };
 
+void midifam_mt32_lcd_text() {
+    char text[MT32_LCD_CHARS + 1];
+
+    sprintf(text, " MDFourier DOS %-5.5s", MDF_VERSION);
+    memcpy(midifam_mt32_display + 8, text, MT32_LCD_CHARS);
+    midifam_mt32_display[sizeof(midifam_mt32_display) - 1] = 0xF7;
+}
+
 void midifam_mt32_setup() {
-    printf(" MIDI: MT-32 reset, LCD text and custom tone to its memory\n");
+    log_printf(" MIDI: MT-32 reset, LCD text and custom tone to its memory\n");
     midifam_sysex(midifam_mt32_reset, sizeof(midifam_mt32_reset), MIDIFAM_RESET_US);
+    midifam_mt32_lcd_text();
     midifam_roland_checksum(midifam_mt32_display, sizeof(midifam_mt32_display));
     midifam_sysex(midifam_mt32_display, sizeof(midifam_mt32_display), MIDIFAM_SYSEX_US);
     midifam_sysex(midifam_mt32_reverb_level, sizeof(midifam_mt32_reverb_level), MIDIFAM_SYSEX_US);
@@ -262,7 +272,7 @@ void midifam_mt32_load(midi_custom_t *custom, unsigned slot) {
 void midifam_mt32_custom_load(midi_custom_t *customs, int count, midi_custom_t *clock) {
     unsigned custom;
 
-    printf(" MIDI: %d game timbres and the clock timbre to its memory\n", count);
+    log_printf(" MIDI: %d game timbres and the clock timbre to its memory\n", count);
     for (custom = 0; custom < (unsigned)count; custom++)
         midifam_mt32_load(&customs[custom], custom + 1);
     if (clock)

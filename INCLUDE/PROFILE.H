@@ -13,6 +13,6 @@
 #define PROFILE_MT32_NAME   "DOS: MIDI MT-32"
 #define PROFILE_MT32_FILE   "mdfblocks-msdos-midi-mt32.mfn"
 
-#define PROFILE_PRINT(name, file)   printf(" Profile: %s (%s)\n", name, file)
+#define PROFILE_PRINT(name, file)   log_printf(" Profile: %s (%s)\n", name, file)
 
 #endif

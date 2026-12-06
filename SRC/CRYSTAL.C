@@ -20,6 +20,7 @@
 #include "pit.h"
 #include "wss.h"
 #include "carddrv.h"
+#include "log.h"
 
 #define CRYSTAL_R0          0
 #define CRYSTAL_R1          1
@@ -152,7 +153,7 @@ char *crystal_mute_text(uint8_t left, uint8_t right) {
 
 void crystal_print_pair(char *name, char *regs, uint8_t left, uint8_t right,
                         double (*to_db)(uint8_t)) {
-    printf("        %-15s %-8s %+5.1f/%+5.1f dB%s (%02Xh %02Xh)\n", name, regs,
+    log_printf("        %-15s %-8s %+5.1f/%+5.1f dB%s (%02Xh %02Xh)\n", name, regs,
            to_db(left), to_db(right), crystal_mute_text(left, right), left, right);
 }
 
@@ -212,7 +213,7 @@ void crystal_print_srs(uint16_t ctrl) {
     uint8_t c2 = crystal_ctrl_in(ctrl, CRYSTAL_C2);
     uint8_t c3 = crystal_ctrl_in(ctrl, CRYSTAL_C3);
 
-    printf(" Codec: SRS 3D %s%s, space %+.1f dB, center %+.1f dB (C2 %02Xh C3 %02Xh)\n",
+    log_printf(" Codec: SRS 3D %s%s, space %+.1f dB, center %+.1f dB (C2 %02Xh C3 %02Xh)\n",
            (c3 & CRYSTAL_3DEN) ? "on" : "off", (c3 & CRYSTAL_3DM) ? ", mono-to-stereo on" : "",
            -1.5 * (c2 >> 4), -1.5 * (c2 & 0x0F), c2, c3);
 }
@@ -227,22 +228,22 @@ void crystal_report_context(uint16_t sb_base) {
     uint8_t  after;
 
     if (!crystal_xreg[CRYSTAL_X25]) {
-        printf(" Codec: context unknown, X25 reads 0, no ID to find the Control device by\n");
+        log_printf(" Codec: context unknown, X25 reads 0, no ID to find the Control device by\n");
         return;
     }
     if (!crystal_ctrl_found()) {
-        printf(" Codec: context unknown, no Control device at 0x%03X\n", ctrl);
+        log_printf(" Codec: context unknown, no Control device at 0x%03X\n", ctrl);
         return;
     }
 
     after = (uint8_t)inp(ctrl + CRYSTAL_CTRL_STATUS);
-    printf(" Codec: context %s, %s after reading the codec (Control at 0x%03X)",
+    log_printf(" Codec: context %s, %s after reading the codec (Control at 0x%03X)",
            crystal_context(crystal_status_first), crystal_context(after), ctrl);
     if ((after & CRYSTAL_CWSS) && !(crystal_status_first & CRYSTAL_CWSS) && sb_base) {
         mix_read(sb_base, CRYSTAL_SB_MASTER);
-        printf(",\n        %s after an SB mixer read", crystal_context((uint8_t)inp(ctrl + CRYSTAL_CTRL_STATUS)));
+        log_printf(",\n        %s after an SB mixer read", crystal_context((uint8_t)inp(ctrl + CRYSTAL_CTRL_STATUS)));
     }
-    printf("\n");
+    log_printf("\n");
     crystal_print_srs(ctrl);
 }
 
@@ -254,7 +255,7 @@ void crystal_print_levels() {
     int     fm_remap = ifm && (x4 & CRYSTAL_FMRM);
     int     i;
 
-    printf("        X4 %02Xh: internal FM %s, FM remap %s, wavetable remap %s\n", x4,
+    log_printf("        X4 %02Xh: internal FM %s, FM remap %s, wavetable remap %s\n", x4,
            ifm ? "on" : "off", fm_remap ? "to X6/X7" : "off",
            (x4 & CRYSTAL_WTRMD) ? "off" : "if WTEN");
 
@@ -269,7 +270,7 @@ void crystal_print_levels() {
 
     if (fm_remap) {
         crystal_print_pair("LINE (synth in)", "X0/X1", crystal_xreg[0], crystal_xreg[1], crystal_db_line);
-        printf("        %-15s %-8s %02Xh %02Xh, written through to X6/X7\n", "synth remap", "I18/I19",
+        log_printf("        %-15s %-8s %02Xh %02Xh, written through to X6/X7\n", "synth remap", "I18/I19",
                crystal_ireg[18], crystal_ireg[19]);
     } else {
         crystal_print_pair("LINE (synth in)", "I18/I19", crystal_ireg[18], crystal_ireg[19], crystal_db_line);
@@ -280,13 +281,13 @@ void crystal_print_levels() {
     crystal_print_pair("AUX1", "I2/I3", crystal_ireg[2], crystal_ireg[3], crystal_db_line);
     crystal_print_pair("AUX2 (CD)", "I4/I5", crystal_ireg[4], crystal_ireg[5], crystal_db_line);
 
-    printf("        I0-I31:");
+    log_printf("        I0-I31:");
     for (i = 0; i < 32; i++)
-        printf("%s%02X", i == 16 ? "\n               " : " ", crystal_ireg[i]);
-    printf("\n        X0-X17:");
+        log_printf("%s%02X", i == 16 ? "\n               " : " ", crystal_ireg[i]);
+    log_printf("\n        X0-X17:");
     for (i = 0; i < 18; i++)
-        printf(" %02X", crystal_xreg[i]);
-    printf(", X25 %02X\n", crystal_xreg[CRYSTAL_X25]);
+        log_printf(" %02X", crystal_xreg[i]);
+    log_printf(", X25 %02X\n", crystal_xreg[CRYSTAL_X25]);
 }
 
 /* All the I registers, and the X registers in MODE 3 */
@@ -316,7 +317,7 @@ int crystal_open(unsigned port, int report) {
     crystal_saved_i12 = crystal_in(CRYSTAL_I12);
     if ((crystal_saved_i12 & CRYSTAL_ID_MASK) != CRYSTAL_ID) {
         if (report)
-            printf(" Codec: none at 0x%03X, I12 reads %02Xh\n", port, crystal_saved_i12);
+            log_printf(" Codec: none at 0x%03X, I12 reads %02Xh\n", port, crystal_saved_i12);
         outp(crystal_base + CRYSTAL_R0, (uint8_t)(crystal_saved_r0 & CRYSTAL_INDEX_BITS));
         return 0;
     }
@@ -328,7 +329,7 @@ int crystal_open(unsigned port, int report) {
 
     if ((cid & CRYSTAL_CID_MASK) != CRYSTAL_CID_CS4236) {
         if (report)
-            printf(" Codec: CS4231 compatible at 0x%03X, not Crystal (I25 %02Xh)\n", port, cid);
+            log_printf(" Codec: CS4231 compatible at 0x%03X, not Crystal (I25 %02Xh)\n", port, cid);
         crystal_out(CRYSTAL_I12, (uint8_t)(crystal_saved_i12 & CRYSTAL_CMS_MASK));
         outp(crystal_base + CRYSTAL_R0, (uint8_t)(crystal_saved_r0 & CRYSTAL_INDEX_BITS));
         return 0;
@@ -395,7 +396,7 @@ unsigned crystal_check(uint16_t sb_base) {
     crystal_read_all();
     crystal_close();
 
-    printf(" Codec: Crystal %s (X25 %02Xh) at 0x%03X, MODE %d%s\n",
+    log_printf(" Codec: Crystal %s (X25 %02Xh) at 0x%03X, MODE %d%s\n",
            crystal_chip_name(crystal_xreg[CRYSTAL_X25]), crystal_xreg[CRYSTAL_X25], crystal_port,
            crystal_mode_number(crystal_saved_i12),
            crystal_mode_number(crystal_saved_i12) < 3 ? " (MODE 3 to read)" : "");
@@ -479,10 +480,10 @@ void crystal_synth_unity(uint16_t sb_base) {
     mix_read(sb_base, CRYSTAL_SB_MASTER);
 
     if ((left & CRYSTAL_WT_GAIN) == CRYSTAL_WT_0DB && (right & CRYSTAL_WT_GAIN) == CRYSTAL_WT_0DB)
-        printf(" Codec: wavetable port (FM chip) %+.1f/%+.1f dB, set to 0 dB\n",
+        log_printf(" Codec: wavetable port (FM chip) %+.1f/%+.1f dB, set to 0 dB\n",
                crystal_db_wavetable(crystal_synth_saved_l), crystal_db_wavetable(crystal_synth_saved_r));
     else
-        printf(" Codec: wavetable port written to 0 dB, the card set it back to %+.1f/%+.1f dB\n",
+        log_printf(" Codec: wavetable port written to 0 dB, the card set it back to %+.1f/%+.1f dB\n",
                crystal_db_wavetable(left), crystal_db_wavetable(right));
 }
 
@@ -537,7 +538,7 @@ void crystal_srs_off() {
     crystal_srs_saved = 1;
     atexit(crystal_srs_restore);
     crystal_ctrl_out(crystal_ctrl, CRYSTAL_C3, (uint8_t)(c3 & CRYSTAL_3DSO));
-    printf(" Codec: SRS 3D off for capture, back on at exit\n");
+    log_printf(" Codec: SRS 3D off for capture, back on at exit\n");
 }
 
 int crystal_srs_on() {
@@ -553,8 +554,13 @@ int crystal_srs_on() {
 #define CRYSTAL_WSS_OFFSET  4
 
 void crystal_detect(blaster_cfg_t *cfg) {
-    unsigned codec = crystal_find(verbose);
-    unsigned base;
+    unsigned codec, base;
+    int      old_log;
+
+    /* Why it's not found, in the log, on screen with /V */
+    old_log = log_to(LOG_DETAIL);
+    codec = crystal_find(1);
+    log_to(old_log);
 
     if (!codec || wss_in_use() || env_wss_cfg.mode == WSS_OFF)
         return;
@@ -570,8 +576,9 @@ void crystal_detect(blaster_cfg_t *cfg) {
         wss_use(base, (uint8_t)(cfg->irq == 2 ? 9 : cfg->irq), (uint8_t)cfg->dma);
     }
 
-    if (verbose)
-        printf(" PCM 16-bit: Crystal codec at 0x%03X, IRQ and DMA shared with the SB side\n", codec);
+    old_log = log_to(LOG_DETAIL);
+    log_printf(" PCM 16-bit: Crystal codec at 0x%03X, IRQ and DMA shared with the SB side\n", codec);
+    log_to(old_log);
 }
 
 /* CS4237B keeps the filter bit with no filter behind it (Orpheus II),

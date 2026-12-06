@@ -13,6 +13,7 @@
 #include "pcmdrv.h"
 #include "dsp.h"
 #include "pit.h"
+#include "log.h"
 
 #define ESS_RESET_PORT  6
 #define ESS_RESET_FIFO  3       /* to the reset port: reset and clear the FIFO */
@@ -102,7 +103,7 @@ int ess_setup() {
 }
 
 void ess_print_info() {
-    printf(" PCM 16-bit: stereo, 44111 Hz, ESS Extended mode, DMA %u\n", sb_dma);
+    log_printf(" PCM 16-bit: stereo, 44111 Hz, ESS Extended mode, DMA %u\n", sb_dma);
 }
 
 /* Into Extended mode, a card that doesn't take it plays fillers */

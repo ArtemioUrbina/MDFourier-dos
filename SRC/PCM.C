@@ -21,6 +21,7 @@
 #include "mixer.h"
 #include "pit.h"
 #include "host.h"
+#include "log.h"
 
 int8_t pcm_sine[SINE_SIZE];
 
@@ -195,16 +196,17 @@ int pcm_irq_mismatch() {
 
 int pcm_init(blaster_cfg_t *cfg, double frame_hz, int extended) {
     uint8_t found_irq;
+    int     old_log;
 
     dsp_version_t ver;
 
     pcm_ready = 0;
     if (cfg->port == -1 || cfg->irq == -1 || cfg->dma == -1) {
-        printf(" PCM: BLASTER needs A, I and D\n");
+        log_printf(" PCM: BLASTER needs A, I and D\n");
         return 0;
     }
     if (cfg->dma > 3 || cfg->irq < 2 || cfg->irq > 15) {
-        printf(" PCM: unsupported I%d or D%d\n", cfg->irq, cfg->dma);
+        log_printf(" PCM: unsupported I%d or D%d\n", cfg->irq, cfg->dma);
         return 0;
     }
     sb_base = (uint16_t)cfg->port;
@@ -214,7 +216,7 @@ int pcm_init(blaster_cfg_t *cfg, double frame_hz, int extended) {
     pcm_frame_rate = frame_hz;
 
     if (!dsp_reset(sb_base) || !dsp_get_version(sb_base, &ver)) {
-        printf(" PCM: DSP not answering\n");
+        log_printf(" PCM: DSP not answering\n");
         return 0;
     }
 
@@ -223,39 +225,39 @@ int pcm_init(blaster_cfg_t *cfg, double frame_hz, int extended) {
     pcm_hs_ok     = 0;
 
     if (!pcm_buf_alloc(extended && pcm_dsp_major >= 3)) {
-        printf(" PCM: no memory for buffers\n");
+        log_printf(" PCM: no memory for buffers\n");
         return 0;
     }
 
     found_irq = pcm_dsp_probe_irq();
     /* Windows virtualizes the PIC, its IRR may not show the real line */
     if (found_irq && found_irq != sb_irq && host_is_windows())
-        printf(" PCM: test transfer raised IRQ %u, BLASTER says I%d. Windows virtualizes\n"
+        log_printf(" PCM: test transfer raised IRQ %u, BLASTER says I%d. Windows virtualizes\n"
                "      the PIC, check BLASTER I if the IRQ counts come out missing\n",
                found_irq, cfg->irq);
     else if (found_irq && found_irq != sb_irq) {
-        printf(" PCM: the DSP raised IRQ %u, BLASTER says I%d. Set BLASTER I%u\n"
+        log_printf(" PCM: the DSP raised IRQ %u, BLASTER says I%d. Set BLASTER I%u\n"
                "      (or fix the card's setup) and run again\n", found_irq, cfg->irq, found_irq);
         pcm_irq_wrong_line = 1;
         return 0;
     }
     if (!found_irq && !host_is_windows())
-        printf(" PCM: no IRQ seen in a test transfer, check BLASTER I%d and the card's setup\n",
+        log_printf(" PCM: no IRQ seen in a test transfer, check BLASTER I%d and the card's setup\n",
                cfg->irq);
 
     /* Slow on a 486 SX, sin() is emulated */
-    printf(" PCM: building tables...\n");
+    log_printf(" PCM: building tables...\n");
     pcm_build_tables();
     irq_hook_install(&pcm_sb_hook, sb_irq, pcm_isr);
     atexit(pcm_unhook);
     pcm_ready = 1;
     pcm_hs_ok = extended && (ver.major > 2 || (ver.major == 2 && ver.minor >= 1));
 
-    if (verbose) {
-        printf(" PCM: 8-bit mono, %.1f Hz, IRQ %u, DMA %u\n", PCM_RATE, sb_irq, sb_dma);
-        if (pcm_hs_ok)
-            printf(" PCM high-speed: 8-bit mono, %.1f Hz\n", PCM_HS_RATE);
-    }
+    old_log = log_to(LOG_DETAIL);
+    log_printf(" PCM: 8-bit mono, %.1f Hz, IRQ %u, DMA %u\n", PCM_RATE, sb_irq, sb_dma);
+    if (pcm_hs_ok)
+        log_printf(" PCM high-speed: 8-bit mono, %.1f Hz\n", PCM_HS_RATE);
+    log_to(old_log);
     if (extended)
         pcmx_init(cfg);
     return 1;
@@ -523,51 +525,55 @@ int pcm_print_count(pcm_count_t *count) {
     if (!count->expected)
         return 1;
 
-    printf(" %s %u/%u", count->name, count->got, count->expected);
+    log_printf(" %s %u/%u", count->name, count->got, count->expected);
     return count->got == count->expected;
 }
 
 void pcm_print_report() {
-    int ok;
+    int ok, old_log;
 
     if (!pcm_ready)
         return;
 
-    /* One line if every transfer had its IRQ, counts with /V */
-    if (!verbose && pcm_counts_ok()) {
-        printf("  PCM: %u transfers, all completed\n", pcm_transfers());
-        return;
+    /* One line if every transfer had its IRQ, the counts in the log and
+     * with /V. Counts on screen too when one is missing */
+    old_log = log_to(LOG_ALL);
+    if (pcm_counts_ok()) {
+        log_to(LOG_BRIEF);
+        log_printf("  PCM: %u transfers, all completed\n", pcm_transfers());
+        log_to(LOG_DETAIL);
     }
 
-    printf("  PCM IRQs:");
+    log_printf("  PCM IRQs:");
     ok  = pcm_print_count(&pcm_count_clock);
     ok &= pcm_print_count(&pcm_count_steps[PCM_SWEEP]);
     ok &= pcm_print_count(&pcm_count_steps[PCM_LEVEL]);
     ok &= pcm_print_count(&pcm_count_steps[PCM_SWEEP_NF]);
-    printf("\n");
+    log_printf("\n");
     if (pcm_count_hs_clock.expected) {
-        printf("  PCM high-speed IRQs:");
+        log_printf("  PCM high-speed IRQs:");
         ok &= pcm_print_count(&pcm_count_hs_clock);
         ok &= pcm_print_count(&pcm_count_steps[PCM_HS_SWEEP]);
         ok &= pcm_print_count(&pcm_count_steps[PCM_HS_SWEEP_NF]);
-        printf("\n");
+        log_printf("\n");
     }
     if (pcm_count_adpcm_clock.expected) {
-        printf("  ADPCM IRQs:");
+        log_printf("  ADPCM IRQs:");
         ok &= pcm_print_count(&pcm_count_adpcm_clock);
         ok &= pcm_print_count(&pcm_count_adpcm[PCM_SWEEP]);
         ok &= pcm_print_count(&pcm_count_adpcm[PCM_LEVEL]);
-        printf("\n");
+        log_printf("\n");
     }
     ok &= pcmx_print_report();
+    log_to(old_log);
 
     if (!ok && !pcm_transfers_got()) {
-        printf("  WARNING: PCM IRQ %u missing, check BLASTER I and the card's jumpers\n", sb_irq);
+        log_printf("  WARNING: PCM IRQ %u missing, check BLASTER I and the card's jumpers\n", sb_irq);
         /* Windows' DMA buffer may be smaller than a loop buffer */
         if (host_is_windows())
-            printf("  NOTE: under Windows, try [386Enh] DMABufferSize=64 in SYSTEM.INI\n");
+            log_printf("  NOTE: under Windows, try [386Enh] DMABufferSize=64 in SYSTEM.INI\n");
     } else if (!ok)
-        printf("  WARNING: %u of %u transfers without their IRQ in time, late or stopped\n",
+        log_printf("  WARNING: %u of %u transfers without their IRQ in time, late or stopped\n",
                pcm_transfers() - pcm_transfers_got(), pcm_transfers());
 }
 

@@ -24,6 +24,7 @@
 #include "env.h"
 #include "mixer.h"
 #include "carddrv.h"
+#include "log.h"
 
 /* OPL3-SAx, at the codec's port + 0, read only: IRQ bits 5-3, DMA bits 2-0 */
 #define SAX_CODEC_CONFIG 0
@@ -55,18 +56,17 @@ void sax_aux2_restore() {
     sax_aux2_saved = 0;
 }
 
-/* For /V */
+/* In the log, on screen with /V */
 void sax_dump(char *when) {
     uint8_t reg;
+    int     old_log = log_to(LOG_DETAIL);
 
-    if (!verbose)
-        return;
-    
-    printf(" PCM: WSS codec %s, I0-I7:", when);
+    log_printf(" PCM: WSS codec %s, I0-I7:", when);
     for (reg = 0; reg < 8; reg++)
-        printf(" %02X", wss_in(reg)); 
+        log_printf(" %02X", wss_in(reg));
 
-    printf(", ID %02X\n", wss_in(WSS_MODE_ID));
+    log_printf(", ID %02X\n", wss_in(WSS_MODE_ID));
+    log_to(old_log);
 }
 
 void sax_codec_found(char *when) {
@@ -251,14 +251,14 @@ int sax_mic_tenths(uint8_t val) {
 
 int sax_mixer_report() {
     uint8_t mstl, mstr, mic, misc, power, analog_pd, wide = 0, bass = 0, treble = 0;
-    int warn, low, mic_on, buttons, d3, powered_down;
+    int warn, low, mic_on, buttons, d3, powered_down, old_log;
 
     sax_probe();
     if (!sax_ctrl_port) {
         if (!sax_codec_port)
             return MIXER_NONE;
 
-        printf(" Mixer: OPL3-SAx control registers not found (370h, 100h, 310h, 538h),\n"
+        log_printf(" Mixer: OPL3-SAx control registers not found (370h, 100h, 310h, 538h),\n"
                "        check master, MIC and 3D with the card's own utility\n");
         return MIXER_UNKNOWN;
     }
@@ -284,34 +284,35 @@ int sax_mixer_report() {
     powered_down = power || analog_pd;
     warn         = low || mic_on || buttons || d3 || powered_down;
 
-    if (verbose || warn) {
-        printf(" Mixer: %s at 0x%03X, master %d/%d dB%s, MIC %s, %s mode\n",
-               sax_name(), sax_ctrl_port, sax_master_db(mstl), sax_master_db(mstr),
-               ((mstl | mstr) & SAX_MUTE) ? " muted" : "",
-               mic_on ? "on" : "muted", (misc & SAX_MODE_WSS) ? "WSS" : "SB");
+    /* Levels always in the log, on screen with /V or when something is off */
+    old_log = log_to(warn ? LOG_ALL : LOG_DETAIL);
+    log_printf(" Mixer: %s at 0x%03X, master %d/%d dB%s, MIC %s, %s mode\n",
+           sax_name(), sax_ctrl_port, sax_master_db(mstl), sax_master_db(mstr),
+           ((mstl | mstr) & SAX_MUTE) ? " muted" : "",
+           mic_on ? "on" : "muted", (misc & SAX_MODE_WSS) ? "WSS" : "SB");
 
-        if (sax_has_3d())
-            printf("        3D wide %u/%u (7 = 100%%), bass %u/%u, treble %u/%u (1.5 dB steps)\n",
-                   wide & 7, wide >> 4, bass & 7, bass >> 4, treble & 7, treble >> 4);
+    if (sax_has_3d())
+        log_printf("        3D wide %u/%u (7 = 100%%), bass %u/%u, treble %u/%u (1.5 dB steps)\n",
+               wide & 7, wide >> 4, bass & 7, bass >> 4, treble & 7, treble >> 4);
 
-        printf("        hardware volume buttons %s\n", buttons ? "on" : "off");
-    }
+    log_printf("        hardware volume buttons %s\n", buttons ? "on" : "off");
+    log_to(old_log);
 
     if (low)
-        printf("  WARNING: master below 0 dB or muted\n");
+        log_printf("  WARNING: master below 0 dB or muted\n");
     if (mic_on)
-        printf("  WARNING: MIC not muted (%d.%d dB), adds noise\n",
+        log_printf("  WARNING: MIC not muted (%d.%d dB), adds noise\n",
                sax_mic_tenths(mic) / 10, abs(sax_mic_tenths(mic) % 10));
     if (d3)
-        printf("  WARNING: 3D, bass or treble on, alters the frequency response\n");
+        log_printf("  WARNING: 3D, bass or treble on, alters the frequency response\n");
     if (buttons)
-        printf("  WARNING: hardware volume buttons on, could change the level mid-run\n");
+        log_printf("  WARNING: hardware volume buttons on, could change the level mid-run\n");
     if (powered_down)
-        printf("  WARNING: blocks powered down (01h %02Xh, 13h %02Xh), may be silent\n",
+        log_printf("  WARNING: blocks powered down (01h %02Xh, 13h %02Xh), may be silent\n",
                power, analog_pd);
 
     if (!warn) {
-        printf(" Mixer: %s %s\n", sax_name(), mixer_ok_text());
+        log_printf(" Mixer: %s %s\n", sax_name(), mixer_ok_text());
         return MIXER_OK;
     }
 
@@ -352,12 +353,12 @@ void sax_codec_settings(int *irq, int *dma, int probe) {
 void sax_print_options(int irq, int dma) {
     char given[24];
 
-    printf(" PCM: WSS codec found at 0x%03X", sax_codec_port);
+    log_printf(" PCM: WSS codec found at 0x%03X", sax_codec_port);
     if (irq > 0)
-        printf(", IRQ %d", irq);
+        log_printf(", IRQ %d", irq);
     if (dma >= 0)
-        printf(", DMA %d", dma);
-    printf("\n"
+        log_printf(", DMA %d", dma);
+    log_printf("\n"
            "      MDF can play 16-bit through it, but doesn't know its card's mixer\n"
            "      set its wave and master levels with the card's utility,\n"
            "      then run MDF with one of:\n");
@@ -367,14 +368,14 @@ void sax_print_options(int irq, int dma) {
         sprintf(given, "/W:%X,%d,%d", sax_codec_port, irq, dma);
     else
         sprintf(given, "/W:%X,irq,dma", sax_codec_port);
-    printf("        %-15s %s\n", given,
+    log_printf("        %-15s %s\n", given,
            irq > 0 && dma >= 0 ? "these settings" : "its settings, from the card's setup");
-    printf("        %-15s detect them each run\n"
+    log_printf("        %-15s detect them each run\n"
            "        %-15s without 16-bit\n", "/W:AUTO", "/W:OFF");
 }
 
 void sax_detect() {
-    int irq = -1, dma = -1;
+    int irq = -1, dma = -1, old_log;
 
     sax_probe();
     if (env_wss_cfg.mode == WSS_MANUAL) {
@@ -404,9 +405,10 @@ void sax_detect() {
     /* A card whose mixer MDF sets needs no /W: as /W:AUTO */
     if (env_wss_cfg.mode == WSS_UNSET && sax_ctrl_port) {
         env_wss_cfg.mode = WSS_AUTO;
-        if (verbose)
-            printf(" PCM: WSS codec at 0x%03X, %s mixer known: /W:AUTO\n",
-                   sax_codec_port, sax_name());
+        old_log = log_to(LOG_DETAIL);
+        log_printf(" PCM: WSS codec at 0x%03X, %s mixer known: /W:AUTO\n",
+               sax_codec_port, sax_name());
+        log_to(old_log);
     }
 
     /* Without /W the run stops here */

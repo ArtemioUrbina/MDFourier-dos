@@ -17,6 +17,7 @@
 #include "pcmdrv.h"
 #include "env.h"
 #include "pit.h"
+#include "log.h"
 
 #define WSS_ID          3       /* bits 5-0 read 04h */
 #define WSS_INDEX       4       /* bit 7 INIT (codec busy), bit 6 MCE */
@@ -202,12 +203,12 @@ uint8_t wss_probe_irq(uint8_t dma) {
 /* ---- Playback ---- */
 
 void wss_print_info() {
-    printf(" PCM 16-bit: stereo, 44100 Hz, WSS at 0x%03X, ", wss_base);
+    log_printf(" PCM 16-bit: stereo, 44100 Hz, WSS at 0x%03X, ", wss_base);
     if (wss_irq)
-        printf("IRQ %u", wss_irq);
+        log_printf("IRQ %u", wss_irq);
     else
-        printf("IRQ probed before 16-bit");
-    printf(", DMA %u%s\n", wss_dma, env_wss_cfg.mode == WSS_MANUAL ? " (/W)" : "");
+        log_printf("IRQ probed before 16-bit");
+    log_printf(", DMA %u%s\n", wss_dma, env_wss_cfg.mode == WSS_MANUAL ? " (/W)" : "");
 }
 
 /* 16-bit stereo at 44100 Hz, DAC 0 dB, IRQ on. 1 if it reads back */

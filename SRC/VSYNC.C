@@ -5,6 +5,7 @@
 #include <i86.h>
 #include "vsync.h"
 #include "pit.h"
+#include "log.h"
 
 #define VGA_STATUS_PORT 0x3DA
 #define VGA_VRETRACE    0x08
@@ -176,9 +177,9 @@ void vsync_diagnose() {
     int           level, last;
 
     _enable();
-    printf(" Timing check:\n");
+    log_printf(" Timing check:\n");
     if (!vsync_wait_tick()) {
-        printf("   BIOS timer ticks don't advance, can't check\n");
+        log_printf("   BIOS timer ticks don't advance, can't check\n");
         return;
     }
 
@@ -188,7 +189,7 @@ void vsync_diagnose() {
     for (guard = 0; BDA_TICKS - tick < 9 && guard < DIAG_GUARD; guard++)
         pit_now();
     pit_end = pit_now();
-    printf("   Clock: %.0f PIT clocks per BIOS tick (65536 expected)\n",
+    log_printf("   Clock: %.0f PIT clocks per BIOS tick (65536 expected)\n",
            (double)(uint32_t)(pit_end - pit_start) / (double)(BDA_TICKS - tick));
 
     /* Retrace edges in 18 ticks, ~0.99 s */
@@ -204,7 +205,7 @@ void vsync_diagnose() {
             edges++;
         last = level;
     }
-    printf("   Retrace: %lu edges, %.2f Hz by BIOS ticks, in retrace %.1f%% of %lu reads\n",
+    log_printf("   Retrace: %lu edges, %.2f Hz by BIOS ticks, in retrace %.1f%% of %lu reads\n",
            edges, edges * 1193181.67 / 65536.0 / 18.0,
            reads ? high * 100.0 / reads : 0.0, reads);
 }
@@ -219,22 +220,22 @@ void vsync_end(vsync_stats_t *out) {
 }
 
 void vsync_print_stats(vsync_stats_t *s, unsigned long expected) {
-    printf("  frames: %lu expected, %lu played, %lu bad\n",
+    log_printf("  frames: %lu expected, %lu played, %lu bad\n",
            expected, s->frames, s->bad);
-    printf("  length: %0.4fs measured, %0.4fs expected\n",
+    log_printf("  length: %0.4fs measured, %0.4fs expected\n",
            (double)s->total_clk/PIT_HZ_F,
            (double)expected*vsync_period_exact/PIT_HZ_F);
     /* More precision, using the whole sequence */
     if (!s->bad && s->total_clk) {
         double hz = PIT_HZ_F * (double)s->frames / (double)s->total_clk;
-        printf("  rate: %0.4fHz (%0.4fms per frame)\n",
+        log_printf("  rate: %0.4fHz (%0.4fms per frame)\n",
                hz, 1000.0f/hz);
     }
     if (s->bad && vsync_tolerant) {
-        printf("  timing: %lu late, %lu by more than 1 ms, worst %.2f ms, %lu missed and caught up\n",
+        log_printf("  timing: %lu late, %lu by more than 1 ms, worst %.2f ms, %lu missed and caught up\n",
                s->bad, s->over_1ms, s->worst_clk * 1000.0 / PIT_HZ_F, s->missed);
-        printf("  NOTE: Windows timing, the capture lines up less precisely\n");
+        log_printf("  NOTE: Windows timing, the capture lines up less precisely\n");
     } else if (s->bad)
-        printf("  WARNING: %lu bad frame(s), discard this capture\n",
+        log_printf("  WARNING: %lu bad frame(s), discard this capture\n",
                s->bad);
 }

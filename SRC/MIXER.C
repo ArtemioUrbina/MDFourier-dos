@@ -2,6 +2,7 @@
 #include <conio.h>
 #include "mixer.h"
 #include "dsp.h"
+#include "log.h"
 
 /* Sources:
  * https://pdos.csail.mit.edu/6.828/2017/readings/hardware/SoundBlaster.pdf
@@ -189,7 +190,7 @@ char *mixer_ok_text() {
 
 int mixer_report_sb16(uint16_t base) {
     uint8_t mstl, mstr, fml, fmr, vol, vor, outsw, gl, gr, tl, tr, bl, br, mic, pcspk;
-    int warn, low, boost, tone0, tone, other, has_tone;
+    int warn, low, boost, tone0, tone, other, has_tone, old_log;
 
     vol   = mix_read(base, SB16_VOICE);
     vor   = mix_read(base, SB16_VOICE + 1);
@@ -221,38 +222,38 @@ int mixer_report_sb16(uint16_t base) {
     other = (outsw & 0x1E) || ((outsw & 0x01) && mic);
     warn  = low || boost || tone0 || tone || other || pcspk;
 
-    /* The levels only when asked or when something is off */
-    if (verbose || warn) {
-        printf(" Mixer: SB16 master %d/%d dB FM %d/%d dB voice %d/%d dB gain x%d/x%d\n",
-               mixer_sb16_db(mstl), mixer_sb16_db(mstr), mixer_sb16_db(fml), mixer_sb16_db(fmr),
-               mixer_sb16_db(vol), mixer_sb16_db(vor), 1 << gl, 1 << gr);
-        if (has_tone)
-            printf("        treble %u/%u bass %u/%u (7 or 8 = flat) PC speaker %d dB\n",
-                   tl, tr, bl, br, 6 * pcspk - 18);
-        else
-            printf("        no treble/bass (SB16 emulation) PC speaker %d dB\n",
-                   6 * pcspk - 18);
-        printf("        to output:%s%s%s%s\n",
-               (outsw & 0x06) ? " CD" : "", (outsw & 0x18) ? " line" : "",
-               (outsw & 0x01) ? " mic" : "", (outsw & 0x1F) ? "" : " none");
-    }
+    /* Levels always in the log, on screen with /V or when something is off */
+    old_log = log_to(warn ? LOG_ALL : LOG_DETAIL);
+    log_printf(" Mixer: SB16 master %d/%d dB FM %d/%d dB voice %d/%d dB gain x%d/x%d\n",
+           mixer_sb16_db(mstl), mixer_sb16_db(mstr), mixer_sb16_db(fml), mixer_sb16_db(fmr),
+           mixer_sb16_db(vol), mixer_sb16_db(vor), 1 << gl, 1 << gr);
+    if (has_tone)
+        log_printf("        treble %u/%u bass %u/%u (7 or 8 = flat) PC speaker %d dB\n",
+               tl, tr, bl, br, 6 * pcspk - 18);
+    else
+        log_printf("        no treble/bass (SB16 emulation) PC speaker %d dB\n",
+               6 * pcspk - 18);
+    log_printf("        to output:%s%s%s%s\n",
+           (outsw & 0x06) ? " CD" : "", (outsw & 0x18) ? " line" : "",
+           (outsw & 0x01) ? " mic" : "", (outsw & 0x1F) ? "" : " none");
+    log_to(old_log);
 
     if (low)
-        printf("  WARNING: master, FM or voice below 0 dB\n");
+        log_printf("  WARNING: master, FM or voice below 0 dB\n");
     if (boost)
-        printf("  WARNING: output gain boosted, may clip\n");
+        log_printf("  WARNING: output gain boosted, may clip\n");
     if (tone0)
-        printf("  NOTE: treble/bass read 0: minimum on an SB16, or DOSBox\n");
+        log_printf("  NOTE: treble/bass read 0: minimum on an SB16, or DOSBox\n");
     if (tone)
-        printf("  WARNING: treble/bass not flat, alters the frequency response\n");
+        log_printf("  WARNING: treble/bass not flat, alters the frequency response\n");
     if (other)
-        printf("  WARNING: other inputs mixed into the output, adds noise\n");
+        log_printf("  WARNING: other inputs mixed into the output, adds noise\n");
     /* Can't be muted, set to minimum */
     if (pcspk)
-        printf("  WARNING: PC speaker above minimum, may add noise\n");
+        log_printf("  WARNING: PC speaker above minimum, may add noise\n");
 
     if (!warn) {
-        printf(" Mixer: SB16 %s\n", mixer_ok_text());
+        log_printf(" Mixer: SB16 %s\n", mixer_ok_text());
         return MIXER_OK;
     }
     return MIXER_WARN;
@@ -323,7 +324,7 @@ int mixer_sbpro_out(uint16_t base) {
 /* With the other levels */
 void mixer_print_sbpro_out(int out) {
     if (out >= 0)
-        printf("        output filter %s, %s%s\n", (out & SBP_OUT_FILTER_OFF) ? "off" : "on",
+        log_printf("        output filter %s, %s%s\n", (out & SBP_OUT_FILTER_OFF) ? "off" : "on",
                (out & SBP_OUT_STEREO) ? "stereo" : "mono",
                mixer_filter_unused ? " (CS4237B: filter bit, no effect measured)" : "");
 }
@@ -332,15 +333,15 @@ void mixer_warn_sbpro_out(int out) {
     int bad = mixer_sbpro_out_bad(out);
 
     if (bad & SBP_OUT_FILTER_OFF)
-        printf("  WARNING: output filter off, changes the 8-bit mono tones\n");
+        log_printf("  WARNING: output filter off, changes the 8-bit mono tones\n");
     if (bad & SBP_OUT_STEREO)
-        printf("  WARNING: stereo bit set, 8-bit mono plays split left and right\n");
+        log_printf("  WARNING: stereo bit set, 8-bit mono plays split left and right\n");
 }
 
-/* Only tested in DosBox */
+/* Tested on an SB Pro 1 (CT1330A) and in DOSBox */
 int mixer_report_sbpro(uint16_t base) {
     uint8_t mst, fm, voice, cd, line, mic;
-    int warn, low, other, out;
+    int warn, low, other, out, old_log;
 
     voice = mix_read(base, SBP_VOICE);
     mst  = mix_read(base, SBP_MASTER);
@@ -355,23 +356,24 @@ int mixer_report_sbpro(uint16_t base) {
     other = (cd & 0xEE) || (line & 0xEE) || mic;
     warn  = low || other || mixer_sbpro_out_bad(out);
 
-    if (verbose || warn) {
-        printf(" Mixer: SB Pro master %u/%u FM %u/%u voice %u/%u (7 = 0 dB)\n",
-               mst >> 5, (mst >> 1) & 7, fm >> 5, (fm >> 1) & 7,
-               voice >> 5, (voice >> 1) & 7);
-        printf("        CD %u/%u line %u/%u (0 = -46 dB) mic %u/3\n",
-               cd >> 5, (cd >> 1) & 7, line >> 5, (line >> 1) & 7, mic);
-        mixer_print_sbpro_out(out);
-    }
+    /* Levels always in the log, on screen with /V or when something is off */
+    old_log = log_to(warn ? LOG_ALL : LOG_DETAIL);
+    log_printf(" Mixer: SB Pro master %u/%u FM %u/%u voice %u/%u (7 = 0 dB)\n",
+           mst >> 5, (mst >> 1) & 7, fm >> 5, (fm >> 1) & 7,
+           voice >> 5, (voice >> 1) & 7);
+    log_printf("        CD %u/%u line %u/%u (0 = -46 dB) mic %u/3\n",
+           cd >> 5, (cd >> 1) & 7, line >> 5, (line >> 1) & 7, mic);
+    mixer_print_sbpro_out(out);
+    log_to(old_log);
 
     if (low)
-        printf("  WARNING: master, FM or voice below max\n");
+        log_printf("  WARNING: master, FM or voice below max\n");
     if (other)
-        printf("  WARNING: CD, line or mic not muted, adds noise\n");
+        log_printf("  WARNING: CD, line or mic not muted, adds noise\n");
     mixer_warn_sbpro_out(out);
 
     if (!warn) {
-        printf(" Mixer: SB Pro %s\n", mixer_ok_text());
+        log_printf(" Mixer: SB Pro %s\n", mixer_ok_text());
         return MIXER_OK;
     }
     return MIXER_WARN;
@@ -380,7 +382,7 @@ int mixer_report_sbpro(uint16_t base) {
 /* ESS extended registers, the SB Pro view hides mutes */
 int mixer_report_ess(uint16_t base) {
     uint8_t mstl, mstr, fm, voice, cd, line, mic, aux, mono, pcspk, mmix, d3;
-    int warn, low, other, out;
+    int warn, low, other, out, old_log;
 
     voice = mix_read(base, ESS_VOICE);
     mstl  = mix_read(base, ESS_MASTER);
@@ -400,32 +402,33 @@ int mixer_report_ess(uint16_t base) {
     other = cd || line || mic || aux || mono || pcspk || mmix;
     warn  = low || fm != 0x88 || voice != 0xEE || d3 || other || mixer_sbpro_out_bad(out);
 
-    if (verbose || warn) {
-        printf(" Mixer: ESS master %u/%u%s (63 = max) FM %u/%u voice %u/%u (8, 14 = 0 dB)\n",
-               mstl & 0x3F, mstr & 0x3F, ((mstl | mstr) & 0x40) ? " muted" : "",
-               fm >> 4, fm & 0x0F, voice >> 4, voice & 0x0F);
-        printf("        CD %u/%u line %u/%u mic %u/%u aux %u/%u mono in %u/%u PC speaker %u%s\n",
-               cd >> 4, cd & 0x0F, line >> 4, line & 0x0F, mic >> 4, mic & 0x0F,
-               aux >> 4, aux & 0x0F, mono >> 4, mono & 0x0F, pcspk, d3 ? ", 3-D on" : "");
-        mixer_print_sbpro_out(out);
-    }
+    /* Levels always in the log, on screen with /V or when something is off */
+    old_log = log_to(warn ? LOG_ALL : LOG_DETAIL);
+    log_printf(" Mixer: ESS master %u/%u%s (63 = max) FM %u/%u voice %u/%u (8, 14 = 0 dB)\n",
+           mstl & 0x3F, mstr & 0x3F, ((mstl | mstr) & 0x40) ? " muted" : "",
+           fm >> 4, fm & 0x0F, voice >> 4, voice & 0x0F);
+    log_printf("        CD %u/%u line %u/%u mic %u/%u aux %u/%u mono in %u/%u PC speaker %u%s\n",
+           cd >> 4, cd & 0x0F, line >> 4, line & 0x0F, mic >> 4, mic & 0x0F,
+           aux >> 4, aux & 0x0F, mono >> 4, mono & 0x0F, pcspk, d3 ? ", 3-D on" : "");
+    mixer_print_sbpro_out(out);
+    log_to(old_log);
 
     if (low)
-        printf("  WARNING: master below max or muted\n");
+        log_printf("  WARNING: master below max or muted\n");
     if (fm != 0x88)
-        printf("  WARNING: FM not at 0 dB, %s\n",
+        log_printf("  WARNING: FM not at 0 dB, %s\n",
                ((fm >> 4) > 8 || (fm & 0x0F) > 8) ? "boosted, may clip" : "below 0 dB");
     if (voice != 0xEE)
-        printf("  WARNING: voice not at 0 dB, %s\n",
+        log_printf("  WARNING: voice not at 0 dB, %s\n",
                ((voice >> 4) > 14 || (voice & 0x0F) > 14) ? "boosted, may clip" : "below 0 dB");
     if (d3)
-        printf("  WARNING: 3-D effect on, alters the output\n");
+        log_printf("  WARNING: 3-D effect on, alters the output\n");
     if (other)
-        printf("  WARNING: other inputs not muted, adds noise\n");
+        log_printf("  WARNING: other inputs not muted, adds noise\n");
     mixer_warn_sbpro_out(out);
 
     if (!warn) {
-        printf(" Mixer: ESS %s\n", mixer_ok_text());
+        log_printf(" Mixer: ESS %s\n", mixer_ok_text());
         return MIXER_OK;
     }
     return MIXER_WARN;
@@ -438,7 +441,7 @@ int mixer_report(blaster_cfg_t *cfg) {
     if (cfg->port == -1)
         return MIXER_UNKNOWN;
     if (cfg->type == -1) {
-        printf(" Mixer: BLASTER has no T, check volumes manually\n");
+        log_printf(" Mixer: BLASTER has no T, check volumes manually\n");
         return MIXER_UNKNOWN;
     }
     base = (uint16_t)cfg->port;
@@ -446,7 +449,7 @@ int mixer_report(blaster_cfg_t *cfg) {
     switch (cfg->type) {
     case 1:
     case 3:
-        printf(" Mixer: none (SB 1.x/2.0), set the volume knob manually\n");
+        log_printf(" Mixer: none (SB 1.x/2.0), set the volume knob manually\n");
         return MIXER_NONE;
     case 2:
     case 4:
@@ -456,7 +459,7 @@ int mixer_report(blaster_cfg_t *cfg) {
             return mixer_report_ess(base);
         if (mix_present(base, SBP_VOICE, 0xEE))
             return mixer_report_sbpro(base);
-        printf(" Mixer: SB Pro expected, not answering (check BLASTER A and T)\n");
+        log_printf(" Mixer: SB Pro expected, not answering (check BLASTER A and T)\n");
         return MIXER_UNKNOWN;
     case 6:
         /* ESS set up as T6 */
@@ -464,10 +467,10 @@ int mixer_report(blaster_cfg_t *cfg) {
             return mixer_report_ess(base);
         if (mix_present(base, SB16_VOICE, 0xF8))
             return(mixer_report_sb16(base));
-        printf(" Mixer: SB16 expected, not answering (check BLASTER A and T)\n");
+        log_printf(" Mixer: SB16 expected, not answering (check BLASTER A and T)\n");
         return MIXER_UNKNOWN;
     default:
-        printf(" Mixer: unknown type T%d, check volumes manually\n", cfg->type);
+        log_printf(" Mixer: unknown type T%d, check volumes manually\n", cfg->type);
     }
     return MIXER_UNKNOWN;
 }

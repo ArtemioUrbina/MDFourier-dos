@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include "carddrv.h"
 #include "mixer.h"
+#include "log.h"
 
 card_t *cards[] = { &sax_card, &crystal_card };
 
@@ -82,7 +83,7 @@ int cards_effects_check(int mixer) {
 
     for (i = 0; i < CARD_COUNT; i++) {
         if (cards[i]->effects_on && cards[i]->effects_on()) {
-            printf("  WARNING: %s\n", cards[i]->effects_warning);
+            log_printf("  WARNING: %s\n", cards[i]->effects_warning);
             if (mixer != MIXER_UNKNOWN)
                 mixer = MIXER_WARN;
         }

@@ -3,6 +3,7 @@
 #include "vsync.h"
 #include "kbd.h"
 #include "host.h"
+#include "log.h"
 
 int             seq_aborted;
 int             seq_late_stop;
@@ -17,7 +18,7 @@ void seq_begin(void (*frame_hook)()) {
     seq_frame_hook = frame_hook;
 
     kbd_poll_escape();
-    printf("Press ESC to abort\n");
+    log_printf("Press ESC to abort\n");
 
     vsync_set_tolerant(host_is_windows());
     /* Align the first start to a frame edge */
@@ -91,16 +92,16 @@ int seq_report() {
     unsigned long total = seq_frames;
 
     if (seq_late_stop) {
-        printf("\nStopped at frame %lu, it ran late: this CPU is too slow.\n"
+        log_printf("\nStopped at frame %lu, it ran late: this CPU is too slow.\n"
                "  MDF needs a 386DX-33 with 64 KB of cache or higher.\n"
                "  In an emulator raise the cycles. Discard this capture\n", vsync_first_bad());
         return SEQ_BAD_FRAMES;
     }
     if (seq_aborted) {
-        printf("\nAborted\n");
+        log_printf("\nAborted\n");
         total = seq_stats.frames;
     } else
-        printf("\nSequence complete: %lu frames\n", total);
+        log_printf("\nSequence complete: %lu frames\n", total);
 
     vsync_print_stats(&seq_stats, total);
     if (seq_aborted)

@@ -15,6 +15,7 @@
 #include "dsp.h"
 #include "mixer.h"
 #include "host.h"
+#include "log.h"
 
 /*
  * Each tone is a loop buffer of whole sine cycles. DMA auto-init loops
@@ -164,7 +165,7 @@ int sb16_dsp_play(uint8_t cmd, uint8_t mode, uint16_t units_minus_1) {
 }
 
 void sb16_print_info() {
-    printf(" PCM 16-bit: stereo, 44100 Hz, DMA %u\n", pcmx_high_dma);
+    log_printf(" PCM 16-bit: stereo, 44100 Hz, DMA %u\n", pcmx_high_dma);
 }
 
 /* DMA loops the buffer, the DSP has the full length and raises the IRQ
@@ -196,18 +197,26 @@ pcm16_driver_t sb16_driver = {
 
 /* ---- Setup ---- */
 
-/* What plays and why the rest doesn't, the reason on its own line if
- * it doesn't fit in 79 columns */
-void pcmx_print_plays(char *plays, char *reason) {
-    printf(" PCM: %s", plays);
-    if (6 + strlen(plays) + 3 + strlen(reason) > 79)
-        printf("\n      (%s)\n", reason);
+/*
+ * What plays, then what doesn't and why. When the card can't play it the
+ * reason goes to the log, on screen with /V; when it could, on screen.
+ * The reason on its own line if it doesn't fit in 79 columns
+ */
+void pcmx_print_plays(char *plays, char *missing, char *reason, int expected) {
+    int old_log;
+
+    log_printf(" PCM: %s\n", plays);
+    old_log = log_to(expected ? LOG_DETAIL : LOG_ALL);
+    if (6 + strlen(missing) + 13 + strlen(reason) > 79)
+        log_printf(" PCM: %s not played,\n      %s\n", missing, reason);
     else
-        printf(" (%s)\n", reason);
+        log_printf(" PCM: %s not played, %s\n", missing, reason);
+    log_to(old_log);
 }
 
 void pcmx_init(blaster_cfg_t *cfg) {
     char reason[32];
+    int  old_log;
 
     pcmx_stereo_ok  = 0;
     pcm16      = NULL;
@@ -217,17 +226,18 @@ void pcmx_init(blaster_cfg_t *cfg) {
     /* High-speed mode came with DSP 2.01 */
     if (pcm_dsp_major < 3 && pcm_hs_ok) {
         sprintf(reason, "DSP %u.xx is mono only", pcm_dsp_major);
-        pcmx_print_plays("8-bit mono, high-speed; stereo and 16-bit not played", reason);
+        pcmx_print_plays("8-bit mono, high-speed", "8-bit stereo and 16-bit", reason, 1);
         return;
     }
     if (pcm_dsp_major < 3) {
-        sprintf(reason, "DSP %u.%02u", pcm_dsp_major, pcm_dsp_minor);
-        pcmx_print_plays("8-bit mono; high-speed, stereo and 16-bit not played", reason);
+        sprintf(reason, "DSP %u.%02u is mono only", pcm_dsp_major, pcm_dsp_minor);
+        pcmx_print_plays("8-bit mono", "high-speed, 8-bit stereo and 16-bit", reason, 1);
         return;
     }
 
     if (!pcmx_step_buf[0] || !pcmx_step_buf[1] || !pcmx_clock16_buf || !pcmx_clock8_buf) {
-        pcmx_print_plays("8-bit mono, high-speed; stereo and 16-bit not played", "no memory for buffers");
+        pcmx_print_plays("8-bit mono, high-speed", "8-bit stereo and 16-bit",
+                         "no memory for buffers", 0);
         return;
     }
 
@@ -245,21 +255,30 @@ void pcmx_init(blaster_cfg_t *cfg) {
     else if (pcmx_sbpro_path && wss_in_use())
         pcm16 = &wss_driver;
 
-    if (verbose) {
-        printf(" PCM stereo: 8-bit, %s\n", pcmx_sbpro_path ? "SB Pro method, 21739 Hz" : "22050 Hz");
-        if (pcm16)
-            pcm16->print_info();
-    }
+    old_log = log_to(LOG_DETAIL);
+    log_printf(" PCM stereo: 8-bit, %s\n", pcmx_sbpro_path ? "SB Pro method, 21739 Hz" : "22050 Hz");
+    if (pcm16)
+        pcm16->print_info();
+    log_to(old_log);
 
     /* One line of what plays, and why if 16-bit doesn't */
     if (pcm16) {
-        if (!verbose)
-            printf(" PCM: 8-bit mono, high-speed, 8-bit stereo, 16-bit stereo%s\n", pcm16->suffix);
-    } else
-        pcmx_print_plays("8-bit mono, high-speed, 8-bit stereo, 16-bit not played",
-                         pcm_dsp_major >= 4 ? "BLASTER has no H5-H7" :
-                         host_is_windows() ? "under Windows only through a DSP 4.xx" :
-                         sax_no_16bit_reason() ? sax_no_16bit_reason() : "needs DSP 4.xx");
+        log_to(LOG_BRIEF);
+        log_printf(" PCM: 8-bit mono, high-speed, 8-bit stereo, 16-bit stereo%s\n", pcm16->suffix);
+        log_to(old_log);
+    } else if (pcm_dsp_major >= 4)
+        pcmx_print_plays("8-bit mono, high-speed, 8-bit stereo", "16-bit",
+                         "BLASTER has no H5-H7", 0);
+    else if (host_is_windows())
+        pcmx_print_plays("8-bit mono, high-speed, 8-bit stereo", "16-bit",
+                         "under Windows only through a DSP 4.xx", 0);
+    else if (sax_no_16bit_reason())
+        pcmx_print_plays("8-bit mono, high-speed, 8-bit stereo", "16-bit",
+                         sax_no_16bit_reason(), 0);
+    /* An SB Pro or clone without a 16-bit side */
+    else
+        pcmx_print_plays("8-bit mono, high-speed, 8-bit stereo", "16-bit",
+                         "needs DSP 4.xx", 1);
 }
 
 /* Kinds a card can't play get a filler, MDF.C */
@@ -488,22 +507,22 @@ int pcmx_print_report() {
     int ok = 1;
 
     if (pcmx_stereo_ok) {
-        printf("  PCM stereo IRQs:");
+        log_printf("  PCM stereo IRQs:");
         ok &= pcm_print_count(&pcmx_counts[PCMX_CLK8]);
         ok &= pcm_print_count(&pcmx_counts[PCMX_SEP8]);
-        printf("\n");
+        log_printf("\n");
     }
 
     if (pcm16) {
-        printf("  PCM 16-bit IRQs:");
+        log_printf("  PCM 16-bit IRQs:");
         ok &= pcm_print_count(&pcmx_counts[PCMX_CLK16]);
         ok &= pcm_print_count(&pcmx_counts[PCMX_SWEEP16]);
         ok &= pcm_print_count(&pcmx_counts[PCMX_LEVEL16]);
         ok &= pcm_print_count(&pcmx_counts[PCMX_SEP16]);
-        printf("\n");
+        log_printf("\n");
     }
     if (pcm16_failure) {
-        printf("  WARNING: %s", pcm16_failure);
+        log_printf("  WARNING: %s", pcm16_failure);
         ok = 0;
     }
 

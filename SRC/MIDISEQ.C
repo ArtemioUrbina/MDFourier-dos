@@ -5,6 +5,7 @@
 #include "seq.h"
 #include "vsync.h"
 #include "pit.h"
+#include "log.h"
 
 /*
  * MIDI sequence (/M). How we talk to a synth is in MIDIFAM.C, what the
@@ -317,6 +318,6 @@ int midiseq_run() {
 
     result = seq_report();
     if (midi_lost())
-        printf("  WARNING: the MPU-401 didn't take %u bytes, notes may be missing\n", midi_lost());
+        log_printf("  WARNING: the MPU-401 didn't take %u bytes, notes may be missing\n", midi_lost());
     return result;
 }

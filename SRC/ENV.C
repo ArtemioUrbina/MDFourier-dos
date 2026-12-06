@@ -3,6 +3,7 @@
 #include <string.h>
 #include <ctype.h>
 #include "env.h"
+#include "log.h"
 
 int verbose = 0;
 wss_cfg_t env_wss_cfg;
@@ -87,20 +88,20 @@ int env_get_blaster(blaster_cfg_t *cfg) {
 }
 
 void env_print(blaster_cfg_t *cfg) {
-    printf(" BLASTER: ");
+    log_printf(" BLASTER: ");
     if(cfg->port != -1)
-        printf("port=0x%03X ", cfg->port);
+        log_printf("port=0x%03X ", cfg->port);
     if(cfg->irq != -1)
-        printf("irq=%d ", cfg->irq);
+        log_printf("irq=%d ", cfg->irq);
     if(cfg->dma != -1)
-        printf("dma=%d ", cfg->dma);
+        log_printf("dma=%d ", cfg->dma);
     if(cfg->high_dma != -1)
-        printf("high_dma=%d ", cfg->high_dma);
+        log_printf("high_dma=%d ", cfg->high_dma);
     if(cfg->mpu_port != -1)
-        printf("mpu_port=0x%03X ", cfg->mpu_port);
+        log_printf("mpu_port=0x%03X ", cfg->mpu_port);
     if(cfg->type != -1)
-        printf("type=%d ", cfg->type);
-    printf("\n");
+        log_printf("type=%d ", cfg->type);
+    log_printf("\n");
 }
 
 /* AUTO, OFF or port,irq,dma with the port in hex: 530,7,3 */
