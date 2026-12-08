@@ -1,0 +1,258 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[font=footnotesize,labelsep=quad]{caption}
+\PassOptionsToPackage{hyphens}{url}\usepackage[pdfpagelabels]{hyperref}
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue}
+\setlength{\parskip}{0.6em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+
+\newcommand{\hz}[1]{\mbox{#1\,Hz}}
+\newcommand{\khz}[1]{\mbox{#1\,kHz}}
+\newcommand{\db}[1]{\mbox{#1\,dB}}
+\newcommand{\reg}[1]{\texttt{#1}}
+
+\title{MDFourier Quick Guide\\[0.3em]\large Comparing two recordings}
+\author{Artemio Urbina}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+This is the short version: how to record, run the comparison and read
+the first results. The \href{https://junkerhq.net/MDFourier/files/mdfourier.pdf}{full
+MDFourier manual} explains every option and graph in detail.\\
+\href{https://junkerhq.net/MDFourier/}{junkerhq.net/MDFourier}
+
+\section{What you need}
+
+\begin{itemize}
+	\item \textbf{Two recordings of the same test sequence}, from the
+	240p Test Suite on a console, or MDF on a DOS PC. One is the
+	\emph{Reference}, the one you trust or compare against; the other is
+	the \emph{Comparison}.
+	\item \textbf{The profile for that sequence}, a \reg{.mfn} file that
+	comes with MDFourier: it tells it where each block is and what it
+	plays. For DOS:
+	\begin{center}
+		\small
+		\begin{tabular}{ll}
+			\toprule
+			\textbf{Sequence} & \textbf{Profile} \\
+			\midrule
+			FM and PCM (\reg{MDF}) & \reg{mdfblocks-msdos.mfn} \\
+			CMS and ADPCM (\reg{MDF /C}) & \reg{mdfblocks-msdos-cms.mfn} \\
+			MIDI, GM set (\reg{MDF /M}) & \reg{mdfblocks-msdos-midi-gm.mfn} \\
+			MIDI, MT-32 set (\reg{MDF /MT}) & \reg{mdfblocks-msdos-midi-mt32.mfn} \\
+			\bottomrule
+		\end{tabular}
+	\end{center}
+	\item \textbf{MDFourier}: Windows and macOS builds from the
+	\href{https://junkerhq.net/MDFourier/}{MDFourier page}, or the
+	\href{https://github.com/ArtemioUrbina/MDFourier}{source code} for
+	Linux.
+\end{itemize}
+
+\section{Recording}
+
+\begin{itemize}
+	\item Record the line out, at \khz{192}, 24-bit if you can; WAV or
+	FLAC. Start before the sequence and stop after it ends: MDFourier
+	finds the sync pulses at both ends by itself.
+	\item Set the input level on the loudest part and keep it well below
+	full scale. Clipping shows up as differences that aren't the
+	hardware's.
+	\item We strongly recommend checking the audio interface first with
+	the \href{https://junkerhq.net/MDFourier/files/AudioEquipmentFiles.zip}{Audio
+	Equipment test}: play its test files through the
+	interface's output looped back to its input, with input monitoring
+	off, and compare the recording against the file with the matching
+	profile (\reg{mdfblocksEquipment192.mfn} at \khz{192}).
+	\item Record both files with the same interface and settings when you
+	can, so its own sound is the same in both.
+\end{itemize}
+
+\section{Running it}
+
+\paragraph{Windows front end.} Run \reg{MDFourierGUI.exe}, then:
+\begin{enumerate}
+	\item Select the profile.
+	\item Select the Reference and the Comparison files; you can also drag
+	and drop them onto the window.
+	\item For \reg{-j}, or any other option without its own checkbox, tick
+	\emph{Extra Commands} and type it in the field next to it: \reg{-j},
+	or several separated by spaces, such as \reg{-j -B}.
+	\item Click \emph{Execute}. The window shows MDFourier's output as it
+	runs.
+	\item \emph{Open Results} opens the folder with the graphs.
+\end{enumerate}
+The \emph{Align Transform to 1Hz} checkbox is \reg{-z}; \reg{-j} turns it
+on by itself.
+
+\paragraph{Command line.}
+\begin{verbatim}
+mdfourier -P mdfblocks-msdos.mfn -r SB16.flac -c Vibra16.flac -j
+\end{verbatim}
+
+The options you'll use most:
+
+\begin{center}
+	\small
+	\begin{tabular}{l>{\raggedright\arraybackslash}p{11.5cm}}
+		\toprule
+		\textbf{Option} & \textbf{Use it when} \\
+		\midrule
+		\reg{-j} & The files come from different hardware and the profile
+		measures clocks (all DOS profiles do). Each clock (FM, each PCM
+		rate) is adjusted to the
+		Reference's, so a pitch difference doesn't show as differences
+		everywhere. Clocks within 0.08 cents are left alone. \\
+		\reg{-B} & You don't want the left and right channels balanced:
+		when the stereo balance itself is what you're checking. \\
+		\reg{-T} & The sync pulses aren't found. \reg{-TTTT} also accepts
+		the shorter pulses of emulated audio, such as an SB Live!'s DOS
+		driver. \\
+		\reg{-m} & Sync still fails: give the start of each pulse train in
+		samples, \reg{-m r:<start>:<end>} or \reg{c:} for the
+		Comparison. \\
+		\reg{-R} & The durations differ: the capture's sample rate is off,
+		or the system runs at another frame rate with its audio on the same
+		clock, as an FPGA implementation or emulator can. \reg{-R c}
+		corrects the whole Comparison by its duration, \reg{r} the
+		Reference, \reg{b} both. With a profile that measures clocks use
+		\reg{-j} instead, or both when the interface drifts too. \\
+		\reg{-v} & Verbose log, for reporting a problem. \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+\reg{mdfourier -h} lists all options for your version.
+
+\section{Reading the results}
+
+To view the results go to \reg{MDFResults} by pressing the "Open Reults" button, they are in a folder for the profile and one for the pair of files. The log, \reg{Log\_Reference\_vs\_Comparison.txt}, is
+next to the graphs.
+
+\subsection{The log}
+
+It says what MDFourier found before it compared anything:
+{\small
+\begin{verbatim}
+ - Reference identified as: OPL2/3 [187.58 ppm from 49715.9028Hz]
+ - Comparison identified as: CQM [-2.40 ppm from 49804.4221Hz]
+ - Pitch difference in cents: -2.75084
+ - Adjusted Comparison FM to 49725.2287Hz
+ - Reference signal stereo imbalance: right channel is higher by 0.11 dB
+ - Reference signal mains: 60.00 Hz -95.72 dBr, 24.4 dB above the silence median
+ - Lowest separation: 48.4dB in PCM_16_S_Sep# 0
+\end{verbatim}
+}
+\begin{itemize}
+	\item \textbf{Clocks}: each one named from the profile, with its
+	offset in ppm. Different clocks between the files mean you want
+	\reg{-j}.
+	\item \textbf{Imbalance}: the level difference between left and
+	right, balanced out unless you use \reg{-B}.
+	\item \textbf{Noise floor and mains hum}: of each file, relative to its
+	loudest tone (dBr).
+	\item \textbf{Warnings}: a missing tone, a sync problem, a duration
+	difference. Each says what to try.
+\end{itemize}
+
+\subsection{The summary graph}
+
+\reg{DA\_\_ALL\_Reference\_vs\_Comparison.png} plots the amplitude
+difference of every frequency both files share, Comparison against
+Reference, across the hearing range: a flat line at \db{0} means they
+match. Its table lists, for each block type, the share of frequencies
+within \db{1}, the perfect matches, and the missing and extra ones.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=\textwidth]{fig/da_all.png}
+	\caption{SB16 CT1740 against Vibra 16 CT2960 with \reg{-j}. Both
+	cards' PCM sits on the \db{0} line, 75 to 91\% within \db{1}: the same
+	SB16 PCM path. The FM, OPL3 against CQM, sits about \db{4} lower and
+	matches only 0 to 18\%.}
+\end{figure}
+
+There is one graph per type in \reg{Difference}, with \reg{\_l} and
+\reg{\_r} for each channel; the \reg{\_AVG} ones add an average line
+that makes a trend easier to follow.
+
+\subsection{The other graphs}
+
+\begin{center}
+	\small
+	\begin{tabular}{>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{10.6cm}}
+		\toprule
+		\textbf{Graph} & \textbf{Shows} \\
+		\midrule
+		\reg{MISSING-A-T\_SP}, \reg{MISSING-EXTRA\_T\_SP} & Frequencies only in
+		the Reference, and only in the Comparison, over time. Distortion and
+		added harmonics show up as extra. \\
+		\reg{T\_SP} (TimeSpectrograms) & Each file's frequencies over time,
+		block after block. The easiest way to see what a block plays. \\
+		\reg{SP} (Spectra) & Each file's frequencies for a type, all blocks
+		together. \\
+		\reg{NF} & The noise floor of each file. \\
+		\reg{PHASE\_DIFF} & Phase differences for the tones both share, after
+		removing the delay between the files. \\
+		\reg{SEP} & Channel separation for the left, right and both steps of
+		each separation block, and whether a file's channels are swapped. \\
+		\reg{CLK} & The clock tones of both files. \\
+		\reg{TD} (Waveforms) & The samples of the sync pulses and selected
+		blocks: check here that both files were aligned. \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=\textwidth]{fig/extra.png}
+	\caption{Extra frequencies in the Vibra 16 against the SB16, with
+	\reg{-j}: the CQM's odd harmonics fan out above the FM sweeps.}
+\end{figure}
+
+\section{Things to keep in mind}
+
+\begin{itemize}
+	\item Differences are relative: each file is normalized to its own
+	loudest tone, so overall volume doesn't show. Left and right levels
+	are in the imbalance line.
+	\item Two takes of the same hardware never match perfectly. Compare
+	them first: how much a block varies between takes tells you how much
+	a difference against other hardware means.
+	\item A block that's missing in both files, such as 16-bit PCM on a
+	card that has none, is skipped and noted in the log.
+	\item \reg{-j} and \reg{-R} compare a supposition: how both would
+	compare at the same pitch. The graphs then show the timbre; the pitch
+	difference itself is in the log, in cents.
+	\item On DOS the frame rate comes from the VGA card and the PC's
+	timer, not from the sound chips, so two PCs give recordings of
+	slightly different length at the same pitch. When MDFourier reports
+	that the durations differ, don't use \reg{-R} alone: it would add a
+	pitch difference that isn't there. \reg{-j} measures each chip's
+	clock instead.
+\end{itemize}
+
+\section{More}
+
+\begin{itemize}
+	\item \href{https://junkerhq.net/MDFourier/files/mdfourier.pdf}{MDFourier
+	manual (PDF)}, also in
+	\href{https://junkerhq.net/MDFourier/mdfourier.html}{HTML}.
+	\item \href{https://junkerhq.net/MDFourier/files/AudioEquipmentFiles.zip}{Audio
+	Equipment test files}.
+	\item MDF for DOS: its own manual, \emph{MDFourier for DOS}, comes with
+	the program.
+	\item \href{https://github.com/ArtemioUrbina/MDFourier}{Source code}.
+\end{itemize}
+
+\end{document}

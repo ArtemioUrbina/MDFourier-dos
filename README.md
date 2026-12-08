@@ -65,7 +65,7 @@ The `BLASTER` variable is needed for PCM and the mixer. Exit codes, for batch fi
 
 After reading https://nerdlypleasures.blogspot.com/2018/01/opl23-frequency-1hz-ish-difference.html I went into having MDfourier detect and classify the chip using a 6khz tone. The current MDfourier source code can ID and display this.
 
-The values below were measured with MDFourier on real hardware, using `-j` for a **1/16 Hz FFT** with peak interpolation. The interpolation was validated against a synthetic **6002.30 Hz** tone.
+The values below were measured with MDFourier on real hardware. With `-j` it measures each clock tone with a **1/16 Hz FFT** and peak interpolation, then compares the blocks on 1 Hz bins, as with `-z`. The interpolation was validated against a synthetic **6002.30 Hz** tone.
 
 | Card | FM Chip | Tone | Estimated Clock |
 |---|---|---:|---:|
@@ -104,7 +104,7 @@ Needs a 386DX-33 with cache or faster, with the CPU caches enabled: the main seq
 
 ## Thanks
 
-- h0laplaneta for helping a lot in acquiring the hardware
+- h0laPlaneta for helping a lot in acquiring the hardware
 - Paco MSX for helping us acquire the hardware
 - Chris from Displaced Gamers for testing
 - Omar Lira for first testing the SB Pro

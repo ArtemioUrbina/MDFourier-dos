@@ -1,0 +1,1713 @@
+\documentclass[10pt,a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[font=footnotesize,labelsep=quad]{caption}
+\PassOptionsToPackage{hyphens}{url}\usepackage[pdfpagelabels]{hyperref}
+\setlength{\parskip}{0.6em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+
+% Shortcuts
+\newcommand{\hz}[1]{\mbox{#1\,Hz}}
+\newcommand{\khz}[1]{\mbox{#1\,kHz}}
+\newcommand{\db}[1]{\mbox{#1\,dB}}
+\newcommand{\us}[1]{\mbox{#1\,\textmu s}}
+\newcommand{\ms}[1]{\mbox{#1\,ms}}
+\newcommand{\reg}[1]{\texttt{#1}}
+\newcommand{\file}[1]{\texttt{#1}}
+\newcommand{\fn}[1]{\texttt{#1}}
+
+\title{MDFourier for DOS\\[0.5em]\large User guide and technical reference}
+\author{Artemio Urbina}
+\date{November 2026}
+
+\begin{document}
+
+\pagenumbering{Alph}
+\begin{titlepage}
+	\maketitle
+	\thispagestyle{empty}
+\end{titlepage}
+\pagenumbering{arabic}
+
+\tableofcontents
+
+%==========================================================================
+\chapter{Introduction}
+
+MDFourier compares two recordings of the same audio sequence, block by
+block, in the frequency domain. To do that the sequence must be played
+with exact timing, so each tone falls in the same place in every
+recording. On consoles the 240p Test Suite plays it locked to the video
+frame. MDFourier for DOS does the same on a PC: a 16-bit real mode
+program that plays a sequence of tones through the sound hardware, every
+start and stop lined up with the vertical retrace of a VGA card.
+
+The recordings are then analyzed with the MDFourier tool on a modern
+computer, using a profile that describes the sequence: how many frames
+each block lasts, what kind of signal it holds, and which blocks
+identify each chip's clock.
+
+The program can play three sequences, each with its own profile for analysis:
+
+\begin{description}
+	\item[FM and PCM] the main sequence. OPL2/OPL3 FM, then 8-bit mono at
+	22 and \khz{44}, 8-bit stereo and 16-bit stereo PCM, for Sound Blaster compatible
+	cards from DSP 1.xx to 4.xx, ESS AudioDrive and the OPL3-SAx.
+	Profile \emph{DOS: Sound Blaster FM and PCM}, about 122 seconds.
+	\item[CMS] option \reg{/C}. The Creative Music System (two Philips
+	SAA1099), FM, Creative's ADPCM and 8-bit mono PCM, for the Sound
+	Blaster 1.x/2.0 and the Game Blaster, and for the ADPCM of later
+	Creative cards. Profile \emph{DOS: Sound Blaster 2.0 and CMS},
+	about 95 seconds.
+	\item[MIDI] option \reg{/M}. Tones, instruments and drums to a GM,
+	GS, XG or MT-32 synth through an MPU-401, recorded from the synth.
+	Profiles \emph{DOS: MIDI GM}, about 58 seconds, and \emph{DOS: MIDI
+	MT-32}, about 84 seconds.
+\end{description}
+
+The first two run on any card: a source the card doesn't have leaves its clock
+block silent and plays a filler in its other blocks, so every recording
+has the same length and MDFourier skips what a card can't play.
+
+Part~\ref{part:use} is the guide: what you need, how to record, and what
+the output means. Part~\ref{part:tech} describes how the program works,
+how each piece of hardware is driven, and the registers and commands used.
+
+%==========================================================================
+\part{Using MDF}
+\label{part:use}
+
+\chapter{Recording a card}
+
+\section{What you need}
+
+\begin{itemize}
+	\item A 386DX-33 with 64\,KB of cache or faster, with the CPU caches
+	enabled; we have tested it on one. When the CPU runs late the sequence
+	stops and prints a message.
+	\item A VGA card: the frame clock is its vertical retrace (70 Hz in
+	the 720$\times$400 text mode, \hz{70.09}).
+	\item DOS, or a Windows 3.x/9x DOS box (Windows is not recommended for
+	measurements, just for comparison). Windows NT, 2000 and XP are
+	refused, they give no access to the hardware.
+	\item The \reg{BLASTER} variable for PCM and the mixer. For MIDI, an
+	MPU-401 at BLASTER P, 330h or the port given with \reg{/M}.
+\end{itemize}
+
+\section{Before you run it}
+
+\begin{itemize}
+	\item Plug and Play cards need their setup utility first, so they
+	answer at their ports. Without it MDF finds nothing and aborts.
+	\item Set \reg{BLASTER} as the card is configured, for example
+	\reg{SET BLASTER=A220 I5 D1 T4}. Without it only FM plays, the PCM
+	blocks play fillers and the capture is watermarked: MDFourier flags
+	it in its results (section~\ref{sec:watermark}).
+	\item Don't worry about the mixer, MDF sets the levels for capture and
+	puts them back at exit. Card effects it knows (ESS 3-D, OPL3-SAx 3D, Crystal
+	SRS) are turned off. If MDF doesn't set the mixer on your card,
+	please report it so we can add it.
+	\item Record the card's line out, and start recording before running
+	MDF, at 44.1 or \khz{48} or higher. The reference captures were made
+	at 192 kHz, 24-bit.
+	\item We strongly recommend validating the audio interface with
+	MDFourier's Audio Equipment test, though it isn't required. Play its
+	test file at the rate you capture at, with the output
+	looped back to the input and input monitoring off, and compare it
+	against the original with the matching profile
+	(\file{mdfblocksEquipment192.mfn} for \khz{192}). A flat response,
+	no extra frequencies and no \emph{Durations differ} warning mean it
+	records what the card plays.
+	\item Set the input level on the loudest part, the PCM blocks, not
+	the FM: PCM plays louder, and a level set on FM can clip it. Keep the
+	PCM peaks well below full scale; the reference captures peak near
+	half of it.
+\end{itemize}
+
+\section{Running it}
+
+\begin{enumerate}
+	\item \reg{MDF} plays the FM and PCM sequence; \reg{MDF /C} the CMS one.
+	For a synth, \reg{MDF /M} in the mode it plays natively: \reg{/M}
+	for GM, \reg{/M:GS} for Roland GS (an SC-88 after a GM reset plays 5
+	cents flat), \reg{/MT} for an MT-32, CM-32L or LAPC-I. A Yamaha
+	MU2000EX plays XG as GM. Other modes: section~\ref{sec:midimode}.
+	\item The screen lists what was found and what plays, then the sequence
+	runs for about 120 seconds (95 with \reg{/C}). ESC stops it.
+	\item Keep the capture only when the run ends with \emph{Sequence
+	complete} and exit code 0.
+	\item Keep the log MDF wrote for that capture, \reg{MDF000.TXT} and
+	on, with it: on hardware we haven't tested it tells us what MDF found.
+	\item Compare two captures in MDFourier with the matching profile:
+	\emph{DOS: Sound Blaster FM and PCM}, \emph{DOS: Sound Blaster 2.0
+	and CMS} for \reg{/C}, \emph{DOS: MIDI GM} or \emph{DOS: MIDI MT-32}
+	for \reg{/M} as the output names it.
+	\item You can also send us the captures, to compare against what we
+	have. Please include each one's log and the sound card's model, so we
+	can match the hardware.
+\end{enumerate}
+
+\section{What to look for}
+
+Two takes of the same card show what it does; takes of other cards and
+PCs show what's the card's and what isn't. Some things worth checking,
+all from MDFourier's output and MDF's log:
+
+\begin{description}
+	\item[Repeatability.] Two takes, same card, same mode. MDFourier lists
+	each block's share of frequencies within \db{1}; steady tones should
+	land in the 90s. A block that doesn't repeat on one card but does on
+	another tells something about the chip.
+	\item[Stereo order.] The separation blocks (FM\_Sep, PCM\_8\_S\_Sep,
+	PCM\_16\_S\_Sep, CMS Separation, Tone\_Pan) play left, right, then
+	both. MDFourier's channel separation lists each step: the first should
+	read left over right. A swapped step on one path while the others are
+	in order, over the same cables, is the card's.
+	\item[Clocks.] MDFourier names each clock from the profile and gives
+	its ppm. A clock no entry matches is new data.
+	\item[The PC's clock.] MDF times frames with the PC's timer and prints
+	the rate it measured on the log's \reg{rate:} line; MDFourier measures
+	the same frames against the recorder. Their ratio, in ppm, is the PC's
+	oscillator. A chip clock that moves by the same ppm from one PC to
+	another takes its clock from the PC, not the card.
+	\item[Across cards.] The same profile and MDFourier's \reg{-j}, which
+	adjusts each chip's clock to the Reference's, show the chip's sound at
+	the same pitch; the pitch difference is in MDFourier's log, in cents.
+	MDF's frame rate comes from the VGA card and the PC's timer, so takes
+	from two PCs can differ in length at the same pitch: use \reg{-j}, not
+	\reg{-R}, which would add a pitch difference that isn't there.
+	\reg{-R} only corrects a capture whose sample rate is off, together
+	with \reg{-j}.
+\end{description}
+
+Findings so far, with the measurements behind them, are in the separate
+\emph{MDFourier for DOS: Findings} document.
+
+\section{Reading the output}
+
+\begin{description}
+	\item[Mixer: \ldots OK for capture] the levels were set and checked.
+	\item[Mixer: not verified, watermarking] something couldn't be set or
+	checked. The capture is marked, and MDFourier shows it.
+	\item[Nothing to play] no FM (or CMS under \reg{/C}) was found. The
+	lines after it say what to check.
+	\item[frames: N expected, N played, 0 bad] the timing held. A bad
+	frame stops the run with exit code 6: discard that capture.
+	\item[IRQs: x/x] every PCM transfer ended with its interrupt.
+	\item[Log: MDF000.TXT] the file this run's output goes to, with the
+	\reg{/V} details, the date, command line and BLASTER. It's kept in memory and written at exit, so
+	the disk isn't used while the sequence plays. Keep it with the capture.
+	\item[/V] shows on screen the BLASTER values, DSP version, mixer and
+	codec levels that the log always has.
+\end{description}
+
+\section{Options}
+
+\begin{verbatim}
+MDF [/C[:port]] [/K] [/L:file] [/M[:mode][,set][,port]] [/MT[:port]]
+    [/R] [/T] [/V] [/W:AUTO | /W:OFF | /W:port,irq,dma]
+\end{verbatim}
+
+\begin{longtable}{p{2.2cm}p{11.8cm}}
+	\toprule
+	\textbf{Option} & \textbf{Meaning} \\
+	\midrule
+	\endhead
+	\reg{/C} & CMS sequence: CMS, FM, 8-bit PCM and ADPCM; CMS at BLASTER A or \reg{/C:220} \\
+	\reg{/K} & Keep the current mixer settings \\
+	\reg{/L} & Log to this file, instead of the first free \reg{MDF000.TXT} to \reg{MDF999.TXT} \\
+	\reg{/M} & MIDI sequence. Mode \reg{GM} (default), \reg{GS}, \reg{XG} or \reg{MT32}, instrument set \reg{GM} or \reg{MT32}, and the port: \reg{/M:GS}, \reg{/M:GS,MT32} for a GS synth's MT-32 map, \reg{/M:XG,300} \\
+	\reg{/MT} & The same as \reg{/M:MT32}, for an MT-32, CM-32L or LAPC-I \\
+	\reg{/R} & Print the mixer settings and exit \\
+	\reg{/T} & 30 seconds frame timing test without sound \\
+	\reg{/V} & Verbose on screen: BLASTER, mixer levels, DSP and IRQ details, Crystal codec levels. The log has them always \\
+	\reg{/W} & 16-bit through a WSS codec: \reg{AUTO}, \reg{OFF} or port, IRQ and DMA. Not needed on the OPL3-SAx and Crystal codecs \\
+	\bottomrule
+\end{longtable}
+
+
+\section{Exit codes}
+\label{app:exit}
+
+\begin{longtable}{rp{12cm}}
+	\toprule
+	\textbf{Code} & \textbf{Meaning} \\
+	\midrule
+	\endhead
+	0 & Sequence complete, capture usable \\
+	1 & Bad command line \\
+	2 & Windows NT, 2000 or XP \\
+	3 & No usable vertical retrace \\
+	4 & Nothing to play: no FM at 388h; under \reg{/C}, no CMS either \\
+	5 & ESC pressed \\
+	6 & A frame out of tolerance, discard the capture \\
+	7 & WSS codec found, \reg{/W} needed \\
+	8 & The DSP raises another IRQ than BLASTER I \\
+	9 & \reg{/M}: no MPU-401 answered \\
+	\bottomrule
+\end{longtable}
+
+
+%==========================================================================
+\part{Technical reference}
+\label{part:tech}
+
+%==========================================================================
+\chapter{Architecture}
+
+\section{Layers}
+
+The source is split in four layers. Each module carries its prefix on
+every global name.
+
+\begin{longtable}{p{3cm}p{2.6cm}p{8.6cm}}
+	\toprule
+	\textbf{Layer} & \textbf{Module} & \textbf{What it does} \\
+	\midrule
+	\endhead
+	Program & \file{MAIN.C} & Options, host and hardware detection, the
+	capabilities, the mixer, the choice of sequence, exit codes. \\
+	& \file{CAPS.H} & \fn{caps\_t}: what this machine has to play with. \\
+	\midrule
+	Sequences & \file{MDF.C} & FM and PCM sequence: order of the blocks,
+	gaps, the stereo/16-bit section with its filler. \\
+	& \file{SB2SEQ.C} & CMS sequence (\reg{/C}): order of the blocks, which
+	source plays or is filled, the sync source. \\
+	\midrule
+	Engine & \file{SEQ.C} & Frame engine shared by both: frames, silences,
+	stepped blocks, ESC, late frames, the final report. \\
+	\midrule
+	Blocks & \file{FMBLK.C} & FM blocks: reference tone and sync pulses,
+	chip ID and watermark, instruments, sweeps, stepped parameters, filler. \\
+	& \file{CMSBLK.C} & CMS blocks: sync, clock and watermark, notes,
+	levels, voices, separation, noise, envelopes, stack, chord, filler. \\
+	& \file{PCMBLK.C} & 8-bit mono and ADPCM blocks: clock tones and
+	stepped tones. \\
+	\midrule
+	Drivers & \file{OPL.C}, \file{OPLTONE.C} & OPL2/OPL3 access, detection,
+	instruments, notes. \\
+	& \file{CMS.C} & SAA1099 pair: detection, tones, noise, levels,
+	envelopes, synchronization. \\
+	& \file{DSP.C} & Sound Blaster DSP reset, read, write, version. \\
+	& \file{PCM.C} & DSP playback: setup, the IRQ handler, 8-bit mono
+	and high-speed, the DMA buffers, the IRQ report. \\
+	& \file{PCMX.C} & 8-bit stereo and 16-bit stereo, the SB16 16-bit driver. \\
+	& \file{ADPCM.C} & Creative ADPCM: encoder, probe, clock and steps. \\
+	& \file{IRQ.C}, \file{DMA.C} & 8259 lines, vectors and masks; 8237
+	channels 0--3 and 5--7. \\
+	& \file{ESS.C} & ESS ES18xx Extended mode, 16-bit stereo. \\
+	& \file{WSS.C}, \file{SAX.C} & Windows Sound System codec and the
+	OPL3-SAx control registers. \\
+	& \file{MIXER.C} & SB Pro, SB16 and ESS mixers: report, set, restore.
+	The only module that writes SB Pro register \reg{0Eh}. \\
+	& \file{CRYSTAL.C} & Crystal CS4236/CS4237B codec: levels, wavetable
+	port, SRS. \\
+	& \file{CARDS.C} & The list of cards next to an SB Pro DSP that need
+	more than the SB mixer, and the calls to their hooks. \\
+	& \file{VSYNC.C} & VGA retrace: calibration, frame wait, statistics. \\
+	& \file{PIT.C} & 8254 timer as a running clock; the CPU time stamp
+	counter under Windows. \\
+	& \file{HOST.C} & DOS, Windows DOS box or NT. \\
+	& \file{ENV.C}, \file{KBD.C} & \reg{BLASTER} and \reg{/W} parsing, ESC
+	from the BIOS keyboard buffer. \\
+	\bottomrule
+\end{longtable}
+
+The sequences only order blocks and gaps; the block modules know how to
+play a kind of block on one source; the drivers know the hardware. A
+block module never calls another source's driver, and a sequence never
+writes a register itself: it calls the driver that owns it.
+\file{PCMINT.H} is what \file{PCM.C}, \file{PCMX.C} and \file{ADPCM.C}
+share; the sequences see \file{PCM.H}, the 16-bit drivers \file{PCMDRV.H}.
+
+\paragraph{Cards.} The OPL3-SAx and the Crystal codecs need more than the
+SB mixer: a WSS codec for 16-bit, their own mixer or effects, levels to
+set right before playing. Each is a \fn{card\_t} in \file{CARDDRV.H}, a
+set of hooks with \fn{NULL} where the card has nothing to do: detect,
+needs configuration, notes on its SB mixer bits, set its mixer, effects
+off, report its mixer, effects still on, report its registers, and before
+playing. \file{CARDS.C} holds the list and calls each hook on every card
+in turn, at the step of the setup where it belongs. Their order matters on
+the Crystal, where any codec access switches the card to WSS mode, any SB
+access switches it back, and every DSP command rewrites the codec levels.
+A new card is one more \fn{card\_t} and one more entry in the list.
+
+Everything MDF changes is put back by exit handlers, which run last
+registered first: the Crystal wavetable port, the WSS and DSP IRQ
+vectors, SRS, the SB mixer, the OPL3-SAx. DOS would end the program on
+Ctrl-C or Ctrl-Break without running them, so MDF ignores both; ESC is
+the way to stop it.
+
+\section{Startup}
+
+\fn{main()} goes through these steps, each one able to stop the run with
+an exit code (section~\ref{app:exit}):
+
+\begin{enumerate}
+	\item Parse the options.
+	\item Timing source: under Windows the CPU time stamp counter
+	calibrated to the BIOS ticks, otherwise the 8254 (chapter~\ref{ch:timing}).
+	\item Read \reg{BLASTER}, detect the host and refuse NT.
+	\item \reg{/T}: calibrate the retrace and time 30 seconds of frames.
+	\item \reg{/C}: look for the CMS chips at BLASTER A or the
+	\reg{/C:port} given. A Game Blaster at BLASTER A has no DSP or mixer
+	to set up.
+	\item Reset the DSP, read its version, tell an ESS from other SB Pro
+	compatibles; decide whether a card from the list may sit next to it.
+	\item \reg{/R}: report the mixers and the cards' registers and stop.
+	\item Probe the FM chip. Without FM, or CMS under \reg{/C}, nothing
+	gives the sync: say why and stop.
+	\item Detect the cards (main sequence only), set the mixers for
+	capture, saving the previous values for exit, turn the cards'
+	effects off, and report them.
+	\item Calibrate the retrace.
+	\item Set up PCM (main sequence: all modes; CMS sequence: 8-bit mono
+	and ADPCM only), check the IRQ line. Under \reg{/C}, probe ADPCM.
+	\item Right before playing, the cards' last settings (the Crystal
+	wavetable port), then run the chosen sequence with the capabilities.
+\end{enumerate}
+
+\section{Capabilities}
+
+What the machine has is gathered once in a \fn{caps\_t} and handed to the
+sequence, which picks its sources from it.
+
+\begin{longtable}{p{3.5cm}p{10.5cm}}
+	\toprule
+	\textbf{Field} & \textbf{Meaning} \\
+	\midrule
+	\endhead
+	\fn{fm} & \fn{CAPS\_FM\_NONE}, \fn{CAPS\_FM\_OPL2} or \fn{CAPS\_FM\_OPL3} at 388h \\
+	\fn{cms}, \fn{cms\_port} & \fn{CMS\_NONE}, \fn{CMS\_LATCH} (Game Blaster) or
+	\fn{CMS\_ON\_SB} (sockets of a Sound Blaster 1.x/2.0), and the port \\
+	\fn{dsp}, \fn{dsp\_version} & the DSP answered its reset and version \\
+	\fn{dsp\_ess} & an ESS AudioDrive behind a DSP 3.xx \\
+	\fn{sbpro\_compatible} & DSP 3.xx, not ESS: a WSS codec may sit next to it \\
+	\fn{pcm} & 8-bit mono PCM plays \\
+	\fn{adpcm} & the DSP takes ADPCM \\
+	\fn{mixer}, \fn{mixer\_ok} & mixer state; verified or not, recorded in the watermark tone \\
+	\bottomrule
+\end{longtable}
+
+\section{Memory}
+\label{sec:dmamem}
+
+The 8237 DMA controller can't cross a 64 KB physical page: its page
+register doesn't carry into the address. The PCM buffers are therefore
+not in the data segment. One block is taken from DOS with
+\fn{\_dos\_allocmem()}, 64 KB larger than needed, and each buffer is
+placed so it stays within one page, starting at the next page when it
+wouldn't fit. Buffers are on even addresses, since 16-bit DMA moves words.
+
+\begin{longtable}{p{4cm}p{3cm}p{7cm}}
+	\toprule
+	\textbf{Buffer} & \textbf{Size} & \textbf{Use} \\
+	\midrule
+	\endhead
+	\fn{pcm\_clock\_buf} & 5600 bytes & 8-bit clock tone loop; the ADPCM clock \\
+	\fn{pcm\_step\_buf[2]} & 5600 bytes each & 8-bit and ADPCM steps, one plays while the other is built \\
+	\fn{pcmx\_step\_buf[2]} & 5355 frames $\times$ 4 & stereo and 16-bit steps \\
+	\fn{pcmx\_clock16\_buf} & 4096 frames $\times$ 4 & 16-bit clock loop \\
+	\fn{pcmx\_clock8\_buf} & 4096 frames $\times$ 2 & 8-bit stereo clock loop \\
+	\bottomrule
+\end{longtable}
+
+The stereo buffers are only allocated when the main sequence runs on a
+DSP 3.xx or later.
+
+%==========================================================================
+\chapter{Timing}
+\label{ch:timing}
+
+Every start and stop in the sequence is issued right after the
+retrace edge, with nothing slow in between. Two clocks are involved:
+the VGA retrace, which is the frame, and a running counter that measures
+it.
+
+\section{The 8254 timer}
+
+The PC's 8254 (or 8253) counts at $105/88$ MHz, \hz{1193181.8}. Channel 0
+drives the BIOS tick (IRQ 0, \hz{18.2}). The program sets it to its BIOS
+default, mode 3 (square wave) with a reload of 65536, and reads it
+without changing the tick rate.
+
+\begin{longtable}{p{2cm}p{12cm}}
+	\toprule
+	\textbf{Port} & \textbf{Use} \\
+	\midrule
+	\endhead
+	\reg{43h} & Mode/command. \reg{36h}: counter 0, low then high byte, mode 3,
+	binary. \reg{00h}: latch counter 0. \\
+	\reg{40h} & Counter 0: reload written low/high; the latched count read low/high. \\
+	\bottomrule
+\end{longtable}
+
+\fn{pit\_now()} turns the down-counting 16-bit register into a 32-bit
+running clock: it latches and reads the count, subtracts it from the last
+reading (the 16-bit subtraction handles the wrap) and accumulates. In mode
+3 the counter decrements by two per input clock, so the difference is
+halved, keeping the odd remainder for the next call. It must be called at
+least every \ms{27} (a full count at two per clock), which the frame loop
+does. Times in microseconds become clocks with
+$(\mathit{us}\times105+87)/88$, rounded up.
+
+\section{The VGA retrace}
+
+Input Status Register 1 at \reg{3DAh} has bit 3 set during the vertical
+retrace pulse. \fn{vsync\_wait\_edge()} waits for any retrace in progress
+to end and then for the next one to start: it returns on the rising edge.
+
+\paragraph{Calibration.} \fn{vsync\_calibrate()} first checks that edges
+come at all (\ms{100} timeout: no VGA), then with interrupts off waits for
+an edge and measures 16 more with \fn{pit\_now()}. The period is kept both
+rounded (frame checks) and exact (reported lengths). A rate outside 30 to
+\hz{120} means there is no usable retrace.
+
+\paragraph{The frame wait.} An interrupt that comes right before the edge
+delays its detection. \fn{vsync\_wait()} enables interrupts while the
+frame's work and the wait run, until \ms{2} before the expected edge, then
+disables them and polls for it. Interrupts stay off from the edge until
+the next \fn{vsync\_wait()}, so the commands that follow the edge go out
+without delay. The longest service routine measured was about \us{290} on
+a 486 at 66 MHz with EMM386.
+
+\paragraph{Frame check.} Each edge is compared with the previous one: a
+frame more than \us{250} off the calibrated period is a bad frame. Under
+DOS the first bad frame stops the sequence (the capture is unusable); the
+statistics give frames played, bad, total length and the measured rate.
+
+\paragraph{Tolerant mode.} Under Windows the virtual machine may hold the
+program past an edge. A frame whose edge already went by counts as played
+and the next waits catch up, so the sequence keeps its place in time; bad
+frames are only counted and reported.
+
+\section{Windows}
+
+\paragraph{Host detection.} \reg{INT 21h AX=3306h} returns the true DOS
+version: 5.50 (\reg{BX=3205h}) is NT's NTVDM, refused. \reg{INT 2Fh
+AX=1600h} returns the enhanced mode Windows version in AL/AH, 00h or 80h
+when it isn't running. A PIF option can hide Windows from that call, but
+the \reg{windir} variable is still in the DOS box's environment.
+
+\paragraph{Timer.} In a DOS box the 8254 reads are virtualized and don't
+keep time. The program uses the CPU time stamp counter instead
+(\reg{RDTSC}), calibrated against 36 BIOS ticks and converted to 8254
+clocks. CPUID is tried directly: on a 486 without it the invalid opcode
+arrives as INT 6 and a handler skips over it. Without a time stamp
+counter, the 8254 rate is checked against the BIOS ticks: Windows 3.x's
+virtual 8254 counts by one instead of two, which is read as such; any
+other rate is scaled to the ticks.
+
+\paragraph{Watermark.} Recordings made under Windows are marked with
+different watermark frequencies (section~\ref{sec:watermark}).
+
+%==========================================================================
+\chapter{The sequence engine}
+
+\file{SEQ.C} runs the frames for both sequences.
+
+\begin{description}
+	\item[\fn{seq\_begin(hook)}] Resets the counters, sets tolerant mode
+	under Windows, and aligns to a retrace edge. \fn{hook} is called in
+	every frame before the wait; the sequences use it to build the next PCM
+	tone a chunk at a time.
+	\item[\fn{seq\_frame()}] Checks for ESC and a late frame, calls the hook
+	and waits for the next edge. Returns 0 when the run stopped.
+	\item[\fn{seq\_silence(n)}] $n$ frames of nothing.
+	\item[\fn{seq\_block(steps, frames, prep, on, off, context)}] A stepped
+	block: for each step \fn{on()} on the edge, \fn{off()} at 80\% of its
+	frames, then \fn{prep()} loads the next step in the silent 20\%.
+	\item[\fn{seq\_add\_frames(n)}] Blocks that wait the frames themselves
+	(pulse trains, PCM steps) add the frames they are meant to play, so the
+	total can be checked against the frames the retrace counted.
+	\item[\fn{seq\_stop()}, \fn{seq\_report()}] Stop timing, print the frame
+	statistics and return\\ \fn{SEQ\_OK}, \fn{SEQ\_ABORTED} or \fn{SEQ\_BAD\_FRAMES}.
+\end{description}
+
+ESC is read from the BIOS keyboard buffer in the data area (head
+\reg{40:1Ah}, tail \reg{40:1Ch}, buffer bounds \reg{40:80h}/\reg{40:82h})
+without calling the BIOS, so it costs a few memory reads per frame.
+
+\section{Common elements}
+
+\subsection{Sync}
+
+Each sequence starts and ends with a pulse train: ten pulses of one frame
+of tone and one of silence at about \khz{6}. MDFourier finds the two
+trains in the recording, and the distance between them gives the frame
+rate as recorded. The FM sequence uses the OPL reference tone
+(\hz{6002.08}); the CMS sequence uses FM when there is one, and on a Game
+Blaster the CMS reference tone (\hz{6005.95}), within the same detection
+window.
+
+\subsection{Watermark}
+\label{sec:watermark}
+
+After the first pulses, a \ms{143} tone records the state of the run:
+
+\begin{center}
+	\begin{tabular}{lcc}
+		\toprule
+		& \textbf{Mixer verified} & \textbf{Not verified} \\
+		\midrule
+		DOS & \hz{1000} & \hz{2000} \\
+		Windows DOS box & \hz{1500} & \hz{2500} \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+\subsection{Clock blocks}
+
+Each source opens with a clock block, a steady tone whose frequency is a
+known fraction of the chip's clock. MDFourier measures it, identifies the
+chip family from it (\reg{[CLKID]} in the profile) and with \reg{-j}
+adjusts the source's blocks for the difference between two recordings.
+
+\begin{center}
+	\begin{tabular}{llll}
+		\toprule
+		\textbf{Source} & \textbf{Tone} & \textbf{Ratio} & \textbf{Clock} \\
+		\midrule
+		FM & \hz{6002.08} & 8.283114 & \hz{49716} (OPL2/OPL3) \\
+		CMS & \hz{6005.95} & 1192 & \khz{7159.09} \\
+		8-bit PCM, high-speed & rate / 8 & 8 & DSP rate \\
+		8-bit stereo, 16-bit & rate / 8 & 8 & DSP or codec rate \\
+		ADPCM & rate / 8 & 8 & ADPCM rate \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+The ratio is clock / tone, set in the profile: MDFourier multiplies the
+tone it measures by it to get the clock. Each comes from the registers
+that play the tone. FM, block 7 and F-number 989: $2^{13}/989 = 8.283114$
+(section~\ref{sec:fmfreq}). CMS, octave 7 and frequency 213:
+$512 \times (511-213) / 2^7 = 1192$. The PCM clocks repeat every 8 samples.
+
+In the CMS profile all clocks are optional (\reg{o}): when a clock's tone
+is missing in either recording, MDFourier skips that clock's block types.
+
+\subsection{Fillers}
+
+A card that can't play a section plays a filler instead, a \hz{440} tone
+about \db{15} down, from FM, or from CMS on a Game Blaster. It stops 10
+frames before the section ends. The recording never goes quiet for long
+(it would look finished), and the clock block stays silent so MDFourier
+knows to skip the section.
+
+%==========================================================================
+\chapter{The sequences}
+
+\section{FM and PCM}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.6cm}rr>{\raggedright\arraybackslash}p{7.8cm}}
+	\toprule
+	\textbf{Block} & \textbf{Steps} & \textbf{Frames} & \textbf{Content} \\
+	\midrule
+	\endhead
+	Sync & 1 & 20 & FM pulse train \\
+	FM\_CHIPID & 1 & 60 & FM reference tone, the FM clock \\
+	MIXER & 1 & 10 & Watermark \\
+	FM\_Sweep & 128 & 20 & Sweep \hz{20}--\khz{6.2}, default instrument, stereo on OPL3 \\
+	FM\_Sine & 128 & 10 & Sine sweep \hz{20}--\khz{20} using the carrier multiplier \\
+	FM\_Depth & 8 & 20 & Modulator level, off to full \\
+	FM\_Feedback & 7 & 20 & Feedback 0--6 \\
+	FM\_Feedback\_7 & 1 & 20 & Feedback 7, compared as noise bands \\
+	FM\_Level & 8 & 20 & Carrier level 0 to \db{-42} \\
+	FM\_Tremolo & 2 & 70 & Tremolo depths \\
+	FM\_Vibrato & 2 & 70 & Vibrato depths \\
+	FM\_Wave & 8 & 20 & Carrier waveforms 0--7 \\
+	FM\_Sep & 3 & 20 & Left, right, both at \khz{1}; the two OPL2 of the SB Pro 1 one by one; centered on other OPL2 \\
+	PCM\_8\_M\_CLK & 1 & 60 & 8-bit mono clock, rate / 8 \\
+	PCM\_8\_M\_Idle & 1 & 20 & Speaker on, nothing playing \\
+	PCM\_8\_M\_Sine & 64 & 10 & 8-bit mono sweep \hz{20}--\khz{10} \\
+	PCM\_8\_M\_Level & 8 & 20 & 8-bit mono level, 0 to \db{-42} at \hz{1010} \\
+	PCM\_8\_M\_Sine\_NF & 32 & 10 & PCM\_8\_M\_Sine steps 32--63, output filter off \\
+	PCM\_8\_HS\_CLK & 1 & 60 & High-speed 8-bit mono clock, rate / 8 \\
+	PCM\_8\_HS\_Sine & 64 & 10 & High-speed 8-bit mono sweep \hz{20}--\khz{20} \\
+	PCM\_8\_HS\_Sine\_NF & 32 & 10 & PCM\_8\_HS\_Sine steps 32--63, output filter off \\
+	PCM\_8\_S\_CLK & 1 & 60 & 8-bit stereo clock \\
+	PCM\_8\_S\_Sep & 3 & 20 & Left, right, both \\
+	PCM\_16\_S\_CLK & 1 & 60 & 16-bit stereo clock \\
+	PCM\_16\_S\_Sine & 64 & 10 & 16-bit stereo sweep \hz{25}--\khz{20} \\
+	PCM\_16\_S\_Level & 8 & 20 & 16-bit stereo level, 0 to \db{-84} \\
+	PCM\_16\_S\_Sep & 3 & 20 & Left, right, both \\
+	Sync & 1 & 20 & Closing pulse train \\
+	\bottomrule
+\end{longtable}
+
+\section{CMS}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.6cm}rr>{\raggedright\arraybackslash}p{7.8cm}}
+	\toprule
+	\textbf{Block} & \textbf{Steps} & \textbf{Frames} & \textbf{Content} \\
+	\midrule
+	\endhead
+	Sync & 1 & 20 & FM pulse train, CMS on a Game Blaster \\
+	MIXER & 1 & 10 & Watermark \\
+	FM\_CHIPID & 1 & 60 & FM reference tone \\
+	FM\_Sweep & 32 & 20 & Every fourth note of the FM sweep \\
+	FM\_Level & 8 & 20 & FM carrier level \\
+	FM\_Sep & 3 & 20 & Left, right, both at \khz{1} \\
+	CMSCLK & 1 & 60 & CMS reference tone \\
+	Notes & 96 & 20 & A0 to G\#7, first chip left, second right \\
+	Levels & 15 & 20 & A4 at levels 15 to 1 \\
+	Voices & 12 & 20 & Each voice at A4 \\
+	Separation & 3 & 20 & Left, right, both at \khz{1} \\
+	Noise & 7 & 40 & Three fixed rates, four clocked by a voice \\
+	Envelope & 7 & 40 & Envelope shapes 1--7 \\
+	Stack & 6 & 20 & A4 on 1 to 6 voices per chip, in phase \\
+	Chord & 1 & 60 & C major on all twelve voices \\
+	ADPCM\_CLK & 1 & 60 & 4-bit ADPCM clock, rate / 8 \\
+	ADPCM\_4\_Sine & 16 & 10 & 4-bit ADPCM sweep \\
+	ADPCM\_4\_Level & 8 & 20 & 4-bit ADPCM levels \\
+	ADPCM\_3\_Sine & 16 & 10 & 2.6-bit ADPCM sweep \\
+	ADPCM\_3\_Level & 8 & 20 & 2.6-bit ADPCM levels \\
+	ADPCM\_2\_Sine & 16 & 10 & 2-bit ADPCM sweep \\
+	ADPCM\_2\_Level & 8 & 20 & 2-bit ADPCM levels \\
+	PCM\_8\_M\_CLK & 1 & 60 & 8-bit mono clock \\
+	PCM\_8\_M\_Idle & 1 & 20 & Nothing playing \\
+	PCM\_8\_M\_Sine & 64 & 10 & 8-bit mono sweep \\
+	PCM\_8\_M\_Level & 8 & 20 & 8-bit mono levels \\
+	Sync & 1 & 20 & Closing pulse train \\
+	\bottomrule
+\end{longtable}
+
+The 8-bit PCM is the last section: the distortion of the 2-bit ADPCM
+level tones reaches \khz{6}, and a clean block before the closing pulses
+keeps their detection reliable.
+
+\paragraph{What plays where.}
+\begin{center}
+	\begin{tabular}{lcccc}
+		\toprule
+		& \textbf{FM} & \textbf{CMS} & \textbf{8-bit PCM} & \textbf{ADPCM} \\
+		\midrule
+		Game Blaster & filler & plays & filler & filler \\
+		SB 1.x/2.0 & plays & plays (empty sockets are silent) & plays & plays \\
+		SB16 and later & plays & filler & plays & plays if the probe passes \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+\section{MIDI}
+
+Notes on channel 2, drums on channel 10. Every block's tone and timing
+is the same in every mode; what changes is how the synth is reset
+and which programs play.
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.6cm}rr>{\raggedright\arraybackslash}p{7.8cm}}
+	\toprule
+	\textbf{Block} & \textbf{Steps} & \textbf{Frames} & \textbf{Content} \\
+	\midrule
+	\endhead
+	Sync & 1 & 20 & 10 pulses of the tone at C8, one frame on, one off \\
+	Silence & 1 & 20 & Nothing playing \\
+	MIDICLK & 1 & 60 & The tone at A5, \hz{880}: the synth's tuning \\
+	Tone\_Sweep & 30 & 10 & The tone, A0 to C8 \\
+	Tone\_Level & 8 & 40 & The tone at A4, velocity 127 down to 71 \\
+	Tone\_Pan & 3 & 40 & The tone at A4, left, right, center \\
+	Strings \ldots\ Synth & 8 each & 40 & 8 instruments, 8 notes each across its range \\
+	CustomCLK & 1 & 60 & MT-32 set: the clock timbre at C4 \\
+	Brass17 \ldots\ Rhodes2 & 8 each & 40 & MT-32 set: 5 games' custom timbres \\
+	Drums & 8 & 40 & 8 hits \\
+	Sync & 1 & 20 & Closing pulse train \\
+	\bottomrule
+\end{longtable}
+
+Gaps of 20 frames between blocks select the next program; the one before
+the closing Silence is 60, for the last release. The GM set is 4080
+frames, about 58 seconds, profile \emph{DOS: MIDI GM}; the MT-32 set 5860,
+about 84 seconds, profile \emph{DOS: MIDI MT-32}. C8 is the highest note
+every synth plays, the profile's \khz{6} finds its pulses.
+
+%==========================================================================
+\chapter{FM: OPL2 and OPL3}
+
+The Yamaha YM3812 (OPL2) and YMF262 (OPL3), and their clones, are
+reached at the AdLib ports.
+
+\section{Ports and timing}
+
+\begin{center}
+	\begin{tabular}{lll}
+		\toprule
+		\textbf{Port} & \textbf{Read} & \textbf{Write} \\
+		\midrule
+		\reg{388h} & status & register index, bank 0 \\
+		\reg{389h} & --- & data \\
+		\reg{38Ah} & --- & register index, bank 1 (OPL3) \\
+		\reg{38Bh} & --- & data, bank 1 \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+The chip needs time after each write: \us{3.3} after the index and
+\us{23} after the data. The driver waits 4 and \us{23} with the 8254.
+
+\section{Detection}
+
+The AdLib timer test: mask both timers (\reg{04h}=60h), reset the IRQ
+flags (\reg{04h}=80h) and read the status, which must have bits 7--5
+clear. Load timer 1 with FFh (\reg{02h}), start it unmasked
+(\reg{04h}=21h), wait \us{90} (it expires after \us{80}): bits 7--5 must
+now read C0h. An OPL3 reads status bits 2--1 as zero where an OPL2 reads
+them as one.
+
+\section{Registers}
+
+Nine two-operator channels per bank. Operator registers are addressed by
+an offset that skips 06h--07h and 0Eh--0Fh:
+
+\begin{center}
+	\begin{tabular}{lccccccccc}
+		\toprule
+		Channel & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
+		\midrule
+		Modulator & 00 & 01 & 02 & 08 & 09 & 0A & 10 & 11 & 12 \\
+		Carrier & 03 & 04 & 05 & 0B & 0C & 0D & 13 & 14 & 15 \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+\begin{longtable}{p{2cm}p{12cm}}
+	\toprule
+	\textbf{Register} & \textbf{Use} \\
+	\midrule
+	\endhead
+	\reg{01h} & Bit 5: waveform select enable (OPL2). \\
+	\reg{02h}, \reg{04h} & Timer 1 and timer control, for detection. \\
+	\reg{08h} & CSM and note select, cleared. \\
+	\reg{20h}+op & Bit 7 tremolo, bit 6 vibrato, bit 5 sustain, bits 3--0 frequency multiplier. \\
+	\reg{40h}+op & Bits 7--6 key scaling level, bits 5--0 attenuation, \db{0.75} steps. \\
+	\reg{60h}+op & Attack rate (bits 7--4), decay rate (3--0). \\
+	\reg{80h}+op & Sustain level (7--4), release rate (3--0). \\
+	\reg{A0h}+ch & F-number, low 8 bits. \\
+	\reg{B0h}+ch & Bit 5 key on, bits 4--2 block, bits 1--0 F-number high bits. \\
+	\reg{BDh} & Bit 7 tremolo depth (\db{4.8}), bit 6 vibrato depth (14 cents), rhythm off. \\
+	\reg{C0h}+ch & Bits 3--1 feedback, bit 0 additive. OPL3: bit 4 left, bit 5 right. \\
+	\reg{E0h}+op & Waveform, 0--3 on OPL2, 0--7 on OPL3. \\
+	\reg{105h} & OPL3 bank 1: bit 0 NEW mode, enables the stereo bits and waveforms 4--7. \\
+	\bottomrule
+\end{longtable}
+
+\paragraph{Frequency.}\label{sec:fmfreq} $f = \mathit{Fnum} \times 49716 / 2^{20-\mathit{block}}$.
+For each tone the lowest block with $\mathit{Fnum} \le 1023$ is used. The
+sweep tables are generated by \file{TOOLS/GENSWEEP.C}, with fixed register
+values so every build plays the same notes (within 1.6 cents of the
+target).
+
+\paragraph{Key on and off.} \reg{B0h} is written with the key-on bit to
+start a note. To stop it, the same value is written without the bit (kept
+in a shadow), so the release keeps the note's pitch.
+
+\paragraph{Stereo.} On an OPL3 in NEW mode the blocks play on channel 0
+panned left and channel 1 panned right; on an OPL2 channel 0 plays to both
+sides. The reference tone is centered.
+
+\section{Instruments}
+
+\begin{longtable}{p{2.6cm}p{11.4cm}}
+	\toprule
+	\textbf{Instrument} & \textbf{Setting} \\
+	\midrule
+	\endhead
+	Sine & Carrier full level, attack 15, sustain, release 15; modulator
+	silent (attack 0). Reference tone, sine sweep, levels, LFOs, waveforms. \\
+	Default & Modulator at level 8 with decay, feedback 3, carrier release
+	8. The FM sweep. \\
+	FM depth & Steady modulation, its level set per step. \\
+	Feedback & Modulator alone as output, feedback per step. \\
+	\bottomrule
+\end{longtable}
+
+\section{Clock}
+
+The OPL2/3 runs from the ISA \khz{14318.18} divided by 288 (\hz{49715.9})
+on Creative cards; the OPL3-SAx and OPL3-L from about \hz{49516}, as
+Nerdly Pleasures found (see Sources); ESS ESFM from about \hz{49625}. The reference tone at block 7, F-number 989 is
+$\mathit{clock} \times 989 / 2^{13}$, \hz{6002.08} at the nominal clock;
+MDFourier multiplies what it measures by $2^{13}/989$, 8.283114, and names
+the chip from where the clock lands.
+
+Measured on a Montego II (Aureal Vortex 2 AU8830, AU30DOS 2.007), whose FM
+answers the OPL3 detection: notes up to about \khz{1.5} play at 0.9655 of
+the OPL3's pitch, $-61$ cents, the ratio of \khz{48} to \hz{49715.9};
+above that each note comes out \hz{1500}, or a multiple of it, lower than
+it should. The reference tone falls in that range and comes out at
+\hz{1295}, so MDFourier finds no FM clock on this card.
+
+%==========================================================================
+\chapter{CMS: Philips SAA1099}
+
+The Creative Music System and the Game Blaster carry two SAA1099, six
+square wave voices each. The Sound Blaster 1.x and 2.0 have sockets for
+the same chips at the card's base port.
+
+\section{Ports}
+
+\begin{center}
+	\begin{tabular}{lll}
+		\toprule
+		\textbf{Port} & \textbf{Use} \\
+		\midrule
+		base+0 & data, first chip (voices 0--5) \\
+		base+1 & register index, first chip \\
+		base+2 & data, second chip (voices 6--11) \\
+		base+3 & register index, second chip \\
+		base+6 / base+0Ah & Game Blaster detection latch: written / read back \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+The chips are write only.
+
+\section{Detection}
+
+A DSP at the port makes it a Sound Blaster: DSP 1.xx/2.xx have the
+sockets, but the chips can't be read, so they are assumed
+(\fn{CMS\_ON\_SB}); DSP 3.xx and later have none. Without a DSP, a value
+written at base+6 that reads back at base+0Ah (C6h and 39h) is the Game
+Blaster's latch.
+
+\section{Registers}
+
+\begin{longtable}{p{2cm}p{12cm}}
+	\toprule
+	\textbf{Register} & \textbf{Use} \\
+	\midrule
+	\endhead
+	\reg{00h}--\reg{05h} & Amplitude per voice: right in bits 7--4, left in 3--0. \\
+	\reg{08h}--\reg{0Dh} & Frequency per voice, 0--255. \\
+	\reg{10h}--\reg{12h} & Octave, two voices per register: even voice bits 2--0, odd 6--4. \\
+	\reg{14h} & Tone enable, one bit per voice. \\
+	\reg{15h} & Noise enable, one bit per voice. \\
+	\reg{16h} & Noise generators: voices 0--2 bits 1--0, 3--5 bits 5--4.
+	0 = clock/256, 1 = /512, 2 = /1024, 3 = from tone generator 0 or 3. \\
+	\reg{18h}, \reg{19h} & Envelope generators for voices 2 and 5: bit 7 on,
+	bit 5 external clock, bit 4 3-bit resolution, bits 3--1 shape, bit 0 right inverted. \\
+	\reg{1Ch} & Bit 1 resets and synchronizes all generators, bit 0 sound on. \\
+	\bottomrule
+\end{longtable}
+
+\paragraph{Frequency.} $f = 7159090 / 512 \times 2^{\mathit{octave}} / (511 - \mathit{freq})$,
+from \hz{27.5} (octave 0, freq 3) to about \khz{7}. On Creative cards the
+SAA1099s run from the ISA \khz{14318.18} divided by 2, \khz{7159.09}, the
+same PC clock as the OPL2/3. The reference tone,
+octave 7 and freq 213, is \hz{6005.95}, the clock divided by 1192.
+
+\section{How the blocks play it}
+
+\paragraph{Loading ahead.} The SAA1099 takes a new frequency or octave
+at the end of the current period, up to \ms{36} at octave 0. Each step is
+therefore loaded at level 0 in the silence before it, and notes start and
+stop by writing the level alone, which takes effect at once.
+
+\paragraph{DC steps.} The output only swings between 0 and the level: a
+note on or off is also a step in its average, which the card's output
+coupling turns into a slow thump. The silences between CMS blocks are
+padded so it settles first.
+
+\paragraph{Phase.} Once loaded, the generators run on their own; a level
+write would start the note wherever its cycle happens to be, different in
+every run. Each step first restarts both chips' generators with the sync
+bit of \reg{1Ch} and then writes the levels, so notes start in the same
+phase in every recording. A residual offset remains, up to one tick of the
+generator's counter ($\approx\us{71.5}/2^{\mathit{octave}}$), which the
+CPU can't see.
+
+\paragraph{Stereo.} The note blocks play the first chip on the left and
+the second on the right, so the two chips are compared against each other
+too.
+
+%==========================================================================
+\chapter{MIDI: MPU-401}
+
+\reg{/M} plays to an external or daughterboard synth through an MPU-401
+in UART mode. The sound card isn't set up: no mixer, no DSP. The synth's
+own line out is recorded.
+
+\section{Port}
+
+\begin{center}
+	\begin{tabular}{ll}
+		\toprule
+		\textbf{Port} & \textbf{Use} \\
+		\midrule
+		base+0 & data \\
+		base+1 & status (read), command (write) \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+The port is the one given with \reg{/M}, else BLASTER P, else 330h.
+Status bit 6 set means the interface can't take a byte yet, bit 7 clear
+means one is waiting to be read. MDF sends reset (\reg{FFh}) and UART
+mode (\reg{3Fh}), each answered with \reg{FEh}. An interface already in
+UART mode doesn't answer the first reset, so it's sent again; one that
+never confirms UART mode is used anyway, and the output says so. Input
+waiting is read and dropped, a full input buffer holds the output on
+some interfaces. At exit the notes are turned off and the interface
+reset.
+
+\section{Modes}
+
+\begin{longtable}{lp{3.6cm}p{3.6cm}p{4.2cm}}
+	\toprule
+	\textbf{Mode} & \textbf{Reset} & \textbf{Tone} & \textbf{Pulse end} \\
+	\midrule
+	\endhead
+	GM (\reg{/M}) & GM System On, GM master volume & Lead 1 (square), program 80 & note off and expression 0 \\
+	GS (\reg{/M:GS}) & GS reset, GS master volume & Sine Wave, bank 8 program 80: one oscillator & note off and sound off (120) \\
+	XG (\reg{/M:XG}) & XG System On, GM master volume & Lead 1 (square) & note off and expression 0 \\
+	MT-32 (\reg{/MT}) & all parameter reset, reverb level, master volume 100 & MDF Tone, a custom timbre & note off, the tone's release is 0 \\
+	\bottomrule
+\end{longtable}
+
+GM, GS and XG set reverb and chorus to 0 on the channel, XG its
+variation effect too. GS synths play the MT-32 set from their MT-32 map,
+bank 127, with the CM-64/32L drum kit (\reg{/M:GS,MT32}). Measured on an
+SC-55, the GS Square Wave is two oscillators that beat, and expression 0
+ended pulses up to \ms{21} late, so GS uses the Sine Wave and sound off.
+
+\paragraph{MT-32.} The tone is loaded like games load theirs: one
+LA square partial, filter open, level held, release 0, written to Timbre
+Memory 1 and Patch Memory 48 (program 47) at setup. Its ROM tones are a
+few oscillators cents apart and beat by \db{14}. A program change loads
+the program's reverb switch, so MDF turns it off after each, and for the
+rhythm keys played. Without the all parameter reset back to back takes
+played Organ and Brass in one of two ways. The LCD shows
+\emph{MDFourier DOS}.
+
+\section{Instrument sets}
+
+\begin{longtable}{lrp{3.8cm}rp{3.8cm}r}
+	\toprule
+	\textbf{Block} & \multicolumn{2}{l}{\textbf{GM set}} & \multicolumn{2}{l}{\textbf{MT-32 set}} & \textbf{Notes} \\
+	\midrule
+	\endhead
+	Strings & 48 & String Ensemble 1 & 48 & Str Sect 1 & 36--96 \\
+	Organ & 16 & Drawbar Organ & 9 & Elec Org 2 & 36--96 \\
+	Bass & 33 & Electric Bass (finger) & 66 & Elec Bass 1 & 28--55 \\
+	Brass & 56 & Trumpet & 88 & Trumpet 1 & 55--88 \\
+	Woodwind & 73 & Flute & 73 & Flute 2 & 60--96 \\
+	Mallet & 12 & Marimba & 104 & Marimba & 48--84 \\
+	Plucked & 46 & Orchestral Harp & 58 & Harp 2 & 31--91 \\
+	Synth & 81 & Lead 2 (sawtooth) & 24 & Syn Brass 1 & 36--96 \\
+	\bottomrule
+\end{longtable}
+
+Programs count from 0. Roles and ranges come from the MT-32 music of
+Loom, Monkey Island, Silpheed, Castlevania and Dune. The GM Synth block
+played Synth Brass 1 (62) until it was measured to repeat at 40 to 49\%
+on every synth. Drums, both sets: crash 1 (49), open
+hi-hat (46), bass drum (36), snare (38), closed hi-hat (42), side stick
+(37), open high conga (63) and claves (75). Crash and open hi-hat go
+first, as the last hit the crash still rang in the closing Silence.
+
+\paragraph{Games' custom timbres, MT-32 set.} Loaded from the games' own
+sysex into Timbre Memory 2 on, with their programs' patches pointed at
+them and reverb off. Synth partials only, they repeat take to take. A GS
+synth plays its MT-32 map's preset on those programs, as it would in the
+game.
+
+\begin{center}
+	\begin{tabular}{lrll}
+		\toprule
+		\textbf{Block} & \textbf{Program} & \textbf{Game} & \textbf{Partials} \\
+		\midrule
+		Brass17 & 121 & Castlevania & 2 saws \\
+		HeavyBass & 67 & Dune & 1 square \\
+		SawWave & 44 & Dune & 2 saws \\
+		SynStrings & 49 & Dune & 4 saws, pitch LFO off \\
+		Rhodes2 & 50 & Willy Beamish & 3 squares \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+\section{Choosing the mode}
+\label{sec:midimode}
+
+Play a synth in the mode it was made for. MDF doesn't check what the synth
+is, it only refuses the combinations it has no set for:
+
+\begin{center}
+	\begin{tabular}{lll}
+		\toprule
+		\textbf{Mode} & \textbf{GM set} & \textbf{MT-32 set} \\
+		\midrule
+		GM (\reg{/M}) & yes & refused \\
+		GS (\reg{/M:GS}) & yes & from the synth's MT-32 map (\reg{/M:GS,MT32}) \\
+		XG (\reg{/M:XG}) & yes & refused \\
+		MT-32 (\reg{/MT}) & refused & yes \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+\paragraph{Compare takes of the same mode.} A synth can tune and sound
+differently in each mode, so MDFourier names it differently and its
+blocks don't compare across modes. A Yamaha MU2000EX tunes to
+\hz{438.162} in GM and \hz{440.266} in GS, and repeats better in GS. A
+Roland SC-88 plays 5 cents flat after a GM reset, with \db{21} between
+channels instead of 73 or more; after a GS reset it plays as before.
+
+\paragraph{A GS MT-32 map is not an MT-32.} Its presets approximate the
+MT-32's sounds, and it plays its own preset where a game loaded a custom
+timbre. Against a real MT-32 those blocks differ by design: the capture
+shows how the synth plays a game's MT-32 music, it doesn't stand in for an
+MT-32.
+
+\paragraph{The wrong mode.} These run to the end, but their captures
+don't mean what the profile expects:
+\begin{itemize}
+	\item \reg{/M:XG} on a synth without XG: it ignores the XG reset, and
+	no GM reset goes with it, so it keeps what the last program left:
+	effects, tuning, controllers. Use \reg{/M} on it.
+	\item \reg{/M:GS} on a GM synth without GS: it ignores the GS reset,
+	and the Sine Wave's bank select may give another tone. The tone
+	blocks then don't compare with GS takes.
+	\item \reg{/M} on an MT-32: it ignores the GM reset and plays its own
+	sounds on the GM program numbers, every instrument block a different
+	sound. Use \reg{/MT}.
+\end{itemize}
+
+\paragraph{CM-32L and LAPC-I.} They play the MT-32 set as an MT-32 does,
+from the same first 128 programs. Their later firmware may still sound
+apart from an MT-32's; none has been measured yet.
+
+%==========================================================================
+\chapter{The Sound Blaster DSP}
+
+\section{Ports}
+
+Relative to the \reg{BLASTER} A port:
+
+\begin{center}
+	\begin{tabular}{lll}
+		\toprule
+		\textbf{Offset} & \textbf{Read} & \textbf{Write} \\
+		\midrule
+		+4, +5 & mixer data (+5) & mixer index (+4), data (+5) \\
+		+6 & --- & reset \\
+		+0Ah & read data & --- \\
+		+0Ch & bit 7: busy & command / data \\
+		+0Eh & bit 7: data ready; acknowledges the 8-bit IRQ & --- \\
+		+0Fh & acknowledges the 16-bit IRQ (DSP 4.xx) & --- \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+\paragraph{Reset.} Write 1 to +6, wait at least \us{3}, write 0; the DSP
+answers AAh within about \us{100}. Every read and write has a \ms{10}
+timeout.
+
+\paragraph{Version.} Command \reg{E1h} returns major and minor. Measured:
+SB 2.0 CT1350B 2.02, SB16 4.05, Vibra 16 4.13, Audician 32 Plus 3.01,
+ES1869 3.01, ESS Solo-1 3.01, Montego II (Aureal Vortex 2, AU30DOS 2.007)
+3.02.
+
+\paragraph{ESS.} Command \reg{E7h} answers 68h, 8xh on ESS AudioDrive
+chips; mixer register 40h reads 18h on the ES18x8/9. The command is only
+sent to a DSP 3.xx, the version they report.
+
+\section{Commands used}
+
+\begin{longtable}{p{2cm}p{2.4cm}p{9.6cm}}
+	\toprule
+	\textbf{Command} & \textbf{DSP} & \textbf{Use} \\
+	\midrule
+	\endhead
+	\reg{14h} & all & 8-bit single-cycle output, length $-1$ low/high \\
+	\reg{17h} & all & 2-bit ADPCM single-cycle with reference byte \\
+	\reg{40h} & all & Time constant \\
+	\reg{41h} & 4.xx & Output rate in Hz, high byte first \\
+	\reg{48h} & 2.01+ & Block size for high-speed transfers \\
+	\reg{75h} & all & 4-bit ADPCM single-cycle with reference byte \\
+	\reg{77h} & all & 2.6-bit ADPCM single-cycle with reference byte \\
+	\reg{91h} & 2.01+ & High-speed 8-bit single-cycle (mono at \khz{44}, SB Pro stereo) \\
+	\reg{B0h} & 4.xx & 16-bit single-cycle, FIFO off; mode 30h signed stereo \\
+	\reg{C0h} & 4.xx & 8-bit single-cycle, FIFO off; mode 20h unsigned stereo \\
+	\reg{D1h}, \reg{D3h} & all & Speaker on, off \\
+	\reg{E1h} & all & Version \\
+	\reg{E7h} & ESS & Identification \\
+	\bottomrule
+\end{longtable}
+
+\paragraph{Rate.} The time constant is $256 - 1000000/\mathit{rate}$.
+8-bit mono uses 211, nominally \hz{22222.2}. A real SB 2.0 plays it at
+\hz{21735.8}, about $1000000/(257-\mathit{TC})$; an SB16 at \hz{22050}.
+An SB Pro 1 plays it slower still, at \hz{21714} on two boards.
+ADPCM at time constant 156 doesn't follow the same rule: the SB 2.0
+plays it at \hz{10001}, the SB Pro 1 at \hz{10000} with its crystal,
+the SB16 at \hz{9958}. The clock tones measure
+both and MDFourier corrects the difference.
+
+\paragraph{Speaker.} On DSP 1.xx/2.xx turning the speaker on takes up to
+\ms{112} and the DSP drops commands meanwhile; it is turned on at the
+start of the silence before the first PCM block, and the rate is written
+frames later.
+
+\section{Interrupts: the 8259}
+
+Each transfer raises one IRQ when it ends; the program counts them to
+know the card played what it was asked to.
+
+\begin{center}
+	\begin{tabular}{lll}
+		\toprule
+		\textbf{Port} & \textbf{Use} \\
+		\midrule
+		\reg{20h}, \reg{A0h} & command: EOI (20h), OCW3 0Ah to read the IRR \\
+		\reg{21h}, \reg{A1h} & mask \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+IRQ 0--7 are vectors 08h--0Fh, IRQ 8--15 vectors 70h--77h on the second
+controller, which reaches the CPU through IRQ 2 (unmasked with it). Cards
+wired to IRQ 2 arrive as IRQ 9 on an AT.
+
+\paragraph{Handler.} The DSP holds its line until acknowledged by reading
+a port. On DSP 4.xx mixer register \reg{82h} tells which source raised it
+(bit 0 8-bit, bit 1 16-bit), each acknowledged on its own port; a clone
+that reads neither gets the 8-bit one. A WSS codec sharing the line is
+served first.
+
+\paragraph{IRQ check.} Before the handler is installed, a 16-byte silent
+transfer is played with interrupts off, and the IRR is read before, while
+the DSP holds the request, and after acknowledging it: the one line that
+went up and came down is the card's. A mismatch with BLASTER I stops the
+run (exit code 8). Windows virtualizes the controller, so there it is only
+a note.
+
+\section{DMA: the 8237}
+
+\begin{longtable}{p{3.5cm}p{10.5cm}}
+	\toprule
+	\textbf{Port} & \textbf{Use} \\
+	\midrule
+	\endhead
+	\reg{00h}--\reg{07h} & Channels 0--3: address (even port), count (odd port), low then high \\
+	\reg{0Ah} & Mask: bit 2 set masks, bits 1--0 channel \\
+	\reg{0Bh} & Mode: 48h single, increment, memory to card; 58h the same with auto-initialize \\
+	\reg{0Ch} & Clear the byte flip-flop \\
+	\reg{87h}, \reg{83h}, \reg{81h}, \reg{82h} & Page registers, channels 0--3 \\
+	\reg{C0h}--\reg{CEh} & Channels 4--7: address and count at C0h+4n, C2h+4n \\
+	\reg{D4h}, \reg{D6h}, \reg{D8h} & Mask, mode, flip-flop of the second controller \\
+	\reg{8Fh}, \reg{8Bh}, \reg{89h}, \reg{8Ah} & Page registers, channels 4--7 \\
+	\bottomrule
+\end{longtable}
+
+A channel is masked while programmed so it can't start halfway. The count
+register takes length $-1$; reading it back gives the bytes left minus
+one. The second controller moves 16-bit words: addresses are physical / 2
+within 128 KB pages, the page register's bit 0 unused.
+
+\section{8-bit mono}
+
+\paragraph{Tones.} A step tone fills 85\% of its block, with \us{1440}
+fades in and out (32 samples); the rest is silence, so a tone has ended
+before the next starts even on a card that plays 2.2\% slow. Samples come
+from a 1024-entry sine table for each level (halving the amplitude per
+\db{6} step) indexed by the top bits of a 32-bit phase accumulator, so
+any frequency is exact to a few \textmu Hz without floating point per
+sample. The sweep and clock are \db{3} below full scale, so the first
+level step is the loudest PCM element.
+
+\paragraph{Building.} Building a whole tone takes longer than a frame on a
+486. While one step plays from one buffer, the next is built into the
+other, 768 samples per frame through the frame hook. If it isn't done by
+its start, the rest is built then.
+
+\paragraph{Clock.} rate / 8 (\hz{2777.8} nominal), a sine starting at
+45\textdegree so each 8-sample period ends on the midpoint. The DMA loops the
+buffer in auto-initialize and the DSP plays one single-cycle transfer for
+95\% of the block, ending on the midpoint without a click.
+
+\paragraph{Starting on the edge.} Everything but the start goes in the last
+frame of the gap (rate, DMA); the edge only sends the play command and its
+length.
+
+\paragraph{Counting.} At each start the previous step's IRQ must have
+come. If not, the transfer is stuck: the DMA is masked, the DSP reset, the
+rate and speaker set again. The clock's IRQ may come after its block (a
+DOS box or SB16 emulation signals it late) and is counted at the next
+start.
+
+\paragraph{High-speed mode.} DSP 2.01 and later play a second clock and
+sweep at time constant 233, \hz{43478} nominal, above the \khz{23} of
+normal mode: the rate games used for \khz{44} mono. Each transfer is
+\reg{48h} with its length, then \reg{91h}. While it plays the DSP takes no
+commands; a single-cycle transfer goes back to normal mode when it ends.
+The same commands go to every DSP from 2.01, the SB16 included, so all
+cards play the section the same way, each at its own rate: measured, the
+SB16 CT1740 plays it at \hz{43389}, the Orpheus II at \hz{44103}, the
+SB Pro 1 at its nominal \hz{43478}, and the
+clock tone tells MDFourier which. The sweep goes from \hz{20} to
+\khz{20}; the clock is rate / 8, \hz{5434.8} nominal. DSP 1.xx and 2.00
+play the filler. On the Montego II with AU30DOS 2.007 the section is
+silent and its transfers raise no IRQ; the clock comes out \db{25}
+below the SB16's.
+
+\paragraph{Unfiltered steps.} The SB Pro output filter is on for both mono
+sweeps (chapter~\ref{ch:mixers}). After each, the upper 32 steps play again
+with it off: the same tones, from about \hz{470} at \khz{22} and \hz{670}
+in high-speed mode. Their profile lines carry the sweep's type number, so
+MDFourier draws both in the same plots and one capture shows whether the
+bit changes anything on that card. The bit is switched at the start of the
+gap before them and back at the start of the gap after, only where MDF set
+\reg{0Eh} for capture; elsewhere, and with \reg{/K}, they play as the
+sweep did. DOSBox Staging models the SB Pro 1 and 2 filter as a
+second-order low-pass at \khz{3.2}, switchable on the Pro 2; in DOSBox-X's
+SB Pro 2 the unfiltered steps come out \db{6} louder at \khz{3.4}, and
+\db{12} at \khz{6.7} in high-speed mode, and match at \hz{470}. A real
+SB Pro 1 is closer to DOSBox Staging's model.
+
+Measured on the cards at hand:
+\begin{description}
+	\item[SB Pro 1 (CT1330A)] the bit switches a steep low-pass, about
+	\db{12} per octave: the unfiltered steps are \db{0.5} louder at
+	\khz{2}, \db{3.2} at \khz{3.6}, \db{6.5} at \khz{4.9}, \db{11} at
+	\khz{6.6} and \db{16} at \khz{8.9}, the same in high-speed mode, where
+	it reaches \db{22} at \khz{12.9}.
+	\item[Audician 32 Plus (OPL3-SA2)] the bit switches a gentle low-pass.
+	Within one capture, the unfiltered steps are \db{0.1} louder at
+	\khz{2}, \db{0.9} at \khz{9}, and in high-speed mode \db{1.8} at
+	\khz{12.9} and \db{2.4} at \khz{17.9}. It shows clearly only above the
+	\khz{10} the \khz{22} section reaches.
+	\item[Orpheus II (CS4237B)] the bit is kept but changes nothing: whole
+	captures with it on and off match within \db{0.02}.
+	\item[SB16, Vibra 16] no bit to switch; the two sets match to \db{0.0}.
+	\item[Montego II (AU30DOS 2.007)] the bit is kept but changes nothing
+	at \khz{22}: the two sets match within \db{0.002}. Its high-speed
+	section is silent.
+\end{description}
+
+\section{ADPCM}
+
+Creative's ADPCM sends 4, 2.6 or 2 bits per sample, which the DSP decodes
+into 8-bit samples by adding a step to the previous sample and adapting
+the step size from the code. The guide lists the commands on every DSP
+from 1.xx to 4.xx; many clones don't implement them.
+
+\paragraph{Format.} Each transfer here is single-cycle with a reference
+byte: the first byte is the first sample, and the step size starts at its
+smallest. The codes follow, packed from the top bits:
+
+\begin{center}
+	\begin{tabular}{llll}
+		\toprule
+		\textbf{Format} & \textbf{Command} & \textbf{Samples per byte} & \textbf{Bits} \\
+		\midrule
+		4-bit & \reg{75h} & 2 & 7--4, 3--0 \\
+		2.6-bit & \reg{77h} & 3 & 7--5, 4--2, 1--0 (the last one's low bit is 0) \\
+		2-bit & \reg{17h} & 4 & 7--6, 5--4, 3--2, 1--0 \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+\paragraph{Decoder.} A row of the step table per step size; the first half
+of a row adds, the second subtracts the same steps. After each sample the
+row moves up or down as the code says. For 4-bit:
+
+\begin{center}
+	\small
+	\begin{tabular}{lrrrrrrrr}
+		\toprule
+		Row & \multicolumn{8}{c}{Steps for codes 0--7 (8--15 subtract them)} \\
+		\midrule
+		0 & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 \\
+		1 & 1 & 3 & 5 & 7 & 9 & 11 & 13 & 15 \\
+		2 & 2 & 6 & 10 & 14 & 18 & 22 & 26 & 30 \\
+		3 & 4 & 12 & 20 & 28 & 36 & 44 & 52 & 60 \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+Codes 5--7 move up a row (except from the top), code 0 down (except from
+the bottom). 2.6-bit has five rows of four steps (up to 35), 2-bit six rows
+of two (up to 48). The tables are those of DOSBox-X's Sound Blaster
+emulation.
+
+\paragraph{Rate.} One rate for all three, 10000 Hz (time constant 156),
+in range for each format on DSP 1.xx/2.xx (4-bit to \khz{12}, 2.6-bit to
+\khz{13}, 2-bit to \khz{11}). The sweep goes from \hz{50} to \khz{4},
+below the \khz{5} Nyquist; the levels are at \hz{1000}, rate / 10.
+
+\paragraph{Encoder.} Each tone is encoded against the decoder itself: for
+every sample the code whose decoded result lands closest to the sine is
+chosen and the decoder model moves past it, so the encoder follows what
+the card will play. A lookup table per row gives, for each distance to the
+target (0--255), the best step: one lookup per sample, 256 samples per
+frame. The 2.6-bit third sample has its own tables, limited to the even
+steps.
+
+\paragraph{Limits.} The largest step bounds how fast a tone can change:
+4-bit follows up to about 60 per sample, 2.6-bit 35, 2-bit 48. A full-scale
+\khz{1} tone is steeper than that, so the first two level steps play
+distorted at about the same level, and 2-bit can't follow the top of the
+sweep. Every Creative DSP decodes the same data the same way, so this is
+the format, not a difference between cards.
+
+\paragraph{Measured.} Each card's \reg{/C} capture against an SB16
+CT1740, step by step: tones found of 16 in each sweep, and their level
+against the SB16's. Levels are relative to each card's own 8-bit PCM,
+since MDFourier normalizes each file to its loudest tone, the first
+8-bit level step.
+
+\begin{center}
+	\small
+	\begin{tabular}{llll}
+		\toprule
+		\textbf{Card} & \textbf{4-bit} & \textbf{2.6-bit} & \textbf{2-bit} \\
+		\midrule
+		SB 2.0 CT1350B & 16, \db{-0.1} & 16, \db{-0.1} & 16, \db{-0.1} \\
+		SB Pro 1 CT1330A & 16, \db{+1.3}$^*$ & 16, \db{+1.3}$^*$ & 16, \db{+1.3}$^*$ \\
+		Vibra 16 CT2960 & 16, \db{+0.6} & 16, \db{+0.6} & 16, \db{+0.6} \\
+		ES1869 & 16, \db{-0.1} & 16, \db{0.0} & 16, \db{-0.1} \\
+		Audician 32 Plus (OPL3-SA2) & 16, \db{0.0} & none & none \\
+		Orpheus II (CS4237B) & 16, \db{-16} at \khz{4} & none & 16, \db{-19} at \khz{4} \\
+		SB Live! (SB16 emulation) & \multicolumn{3}{l}{the probe finds no ADPCM} \\
+		Montego II (AU30DOS 2.007) & \multicolumn{3}{l}{no tones found, see below} \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+The Creative decoders agree, and so does the ES1869; the Vibra's +0.6 dB
+is the same in its 8-bit PCM, a level offset of the board. $^*$The SB Pro 1
+was measured against the SB 2.0 and adds its \db{-0.1}. Its +1.3 dB is
+also in its 8-bit PCM, and above \khz{2} its tones fall away with the
+output filter, on for these blocks: \db{-1} at \khz{2.2} and \db{-4} at
+\khz{4} against the SB 2.0. On the Audician
+and the Orpheus the formats marked none play silence: the DSP takes the
+command, moves the data and raises its IRQ, so the probe, which tests
+4-bit, can't tell. The Orpheus's 4-bit and 2-bit tones fall away from
+the SB16's above about \khz{1}, and its level steps from \db{-1} to
+\db{-9} as they get quieter. On the Montego II every ADPCM transfer
+raises its IRQ in time, but the 4-bit clock tone comes out at \hz{2500},
+twice its pitch, as a 4-bit stream of a \hz{1250} tone, 4 bytes per
+cycle, sounds like played as 8-bit samples at \khz{10}. MDFourier finds
+none of the ADPCM tones. These are the boards measured, not their
+chips in general.
+
+\paragraph{Probe.} Before the sequence, a 4-bit transfer with a reference
+byte is started with length bytes 60h, 60h, which are no command on any
+DSP known: a DSP that doesn't take ADPCM reads them as unknown commands
+and does nothing. One that does asks for bytes, and the 8237 count
+register moves within \ms{30}. The transfer is longer than the 64-byte
+buffer, so it never ends by itself: the DSP is reset afterwards.
+
+\section{Stereo and 16-bit}
+
+Played only by the main sequence. Each tone is a loop buffer of whole
+sine cycles; the DMA runs in auto-initialize over it and the card plays
+one transfer of a whole number of loops, ending on a cycle boundary.
+Samples go left first, as the SB16 and ES1869 data sheets say.
+
+\paragraph{SB Pro method, DSP 3.xx.} Mixer register \reg{0Eh}: bit 1
+stereo, bit 5 output filter off. One silent byte is played first, as Creative's
+programming guide does. Then high-speed transfers at time constant 233,
+43478 bytes/s, \hz{21739} per channel: \reg{48h} with the length, then
+\reg{91h}. \reg{0Eh} is restored afterwards.
+On the Orpheus II (CS4237B) this method plays with left and right swapped
+against the SB16, the OPL3-SAx and an SB Pro 1, with or without the silent
+byte; MDF
+records it as the card plays it. Its 16-bit stereo, played through the
+Crystal codec, comes out in order. On the Montego II with AU30DOS 2.007
+it is silent and raises no IRQ, as its high-speed mono.
+
+\paragraph{DSP 4.xx.} \reg{41h} sets the rate in Hz. 8-bit stereo:
+\reg{C0h} with mode 20h at \hz{22050}. 16-bit stereo: \reg{B0h} with mode
+30h at \hz{44100} on the high DMA channel (BLASTER H5--H7).
+
+\paragraph{ESS Extended mode.} DSP 3.01 in compatibility mode only plays
+16-bit stereo to \khz{11}. Extended mode plays it to \khz{48} on the same
+8-bit DMA channel. Registers are written as a command and a value, read
+with \reg{C0h} and the register.
+
+\begin{longtable}{p{2cm}p{12cm}}
+	\toprule
+	\textbf{Register} & \textbf{Setting} \\
+	\midrule
+	\endhead
+	reset port & 3: reset and clear the FIFO \\
+	\reg{C6h} & Enable Extended mode commands \\
+	\reg{A1h} & Rate: bit 7 set, $795.5\,\mathrm{kHz}/(256-x)$; 238 gives \hz{44111} measured \\
+	\reg{A2h} & Filter: $7.16\,\mathrm{MHz}/(256-x)$, roll-off at 1/82; 251 \\
+	\reg{A4h}, \reg{A5h} & Bytes per IRQ, two's complement \\
+	\reg{A8h} & Bits 1--0: 01 stereo \\
+	\reg{B1h}, \reg{B2h} & IRQ and DRQ control: 50h \\
+	\reg{B6h} & 00h, DAC set for signed data \\
+	\reg{B7h} & FIFO format: 71h, then BCh (signed, stereo, 16-bit) \\
+	\reg{B8h} & Bit 2 auto-initialize, bit 0 run \\
+	\reg{B9h} & Transfer type: 01h \\
+	\bottomrule
+\end{longtable}
+
+Tones of more than one loop start in auto-initialize; once the IRQ of the
+next to last loop came, the per-frame poll turns it off so the counter
+stops after the last.
+
+\paragraph{WSS codec (OPL3-SAx).} A Windows Sound System codec
+(AD1848/CS4231 compatible) next to the DSP 3.01, usually at 530h. Indexed
+registers: index at base+4 (bit 7 busy, bit 6 mode change enable), data at
+base+5, status at base+6 (bit 0 interrupt, any write clears it).
+
+\begin{longtable}{p{2cm}p{12cm}}
+	\toprule
+	\textbf{Register} & \textbf{Setting} \\
+	\midrule
+	\endhead
+	\reg{I6}, \reg{I7} & DAC left/right: bit 7 mute, bits 5--0 attenuation; 0 dB \\
+	\reg{I8} & Format: 5Bh, 16-bit signed, stereo, \hz{44100} \\
+	\reg{I9} & Interface: bit 2 single DMA channel, bit 0 playback enable; no autocalibration \\
+	\reg{I10} & Pin control: bit 1 IRQ enable \\
+	\reg{I14}, \reg{I15} & Playback count, in stereo frames, high and low \\
+	\bottomrule
+\end{longtable}
+
+The codec doesn't stop at zero: the handler clears playback enable when
+its IRQ comes. The configuration register at the codec's base gives the
+DMA and, on some boards, the IRQ; when it doesn't, a short silent transfer
+with interrupts off shows which line the codec raises. The OPL3-SAx control
+registers (index at 370h, data at 371h) hold the master volume, mic and 3D
+settings; playing through the codec moves the chip out of its SB mode, so
+its FM input level (\reg{I4}/\reg{I5}) is set to the SB mode level and
+restored at exit.
+
+%==========================================================================
+\chapter{Mixers}
+\label{ch:mixers}
+
+The program sets the mixer for capture, saving every register it writes
+and restoring them at exit, and reports what it found. Whether the mixer
+could be verified is recorded in the watermark.
+
+\section{Sound Blaster Pro (CT1345)}
+
+Index at +4, data at +5. Left in bits 7--5, right in 3--1, 0--7 is
+\db{-46} to \db{0}.
+
+\begin{center}
+	\begin{tabular}{llll}
+		\toprule
+		\textbf{Register} & \textbf{Source} & \textbf{Set} \\
+		\midrule
+		\reg{22h} & Master & FFh, maximum \\
+		\reg{26h} & FM & FFh \\
+		\reg{04h} & Voice (PCM) & FFh \\
+		\reg{28h} & CD & 00h \\
+		\reg{2Eh} & Line & 00h \\
+		\reg{0Ah} & Mic, bits 2--1 & 0 \\
+		\reg{0Eh} & Bit 5 filter off, bit 1 stereo & 0, filter on and mono \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+\reg{0Eh} is set only where its filter bit holds what is written, the ESS
+included. A DSP reset leaves both bits as the last program did, and either
+changes the 8-bit mono tones: the filter their high end, the stereo bit
+sends samples to left and right in turn. Filter on and mono is the
+power-on state, the one most games played through. With \reg{/K} a
+changed bit is reported and the capture watermarked. The CS4237B keeps
+the filter bit, but on the Orpheus II captures with it on and off match
+within 0.02 dB: on that chip, revision C and later by X25, MDF still sets
+it, shows it, and doesn't warn. Other Crystal chips warn until measured. The 8-bit stereo
+section turns both its way and puts them back after, and the unfiltered
+steps turn the filter off for their blocks alone.
+
+\section{Sound Blaster 16 (CT1745)}
+
+Volumes in bits 7--3, 31 = \db{0}, \db{2} steps; left at the register,
+right at +1.
+
+\begin{center}
+	\begin{tabular}{llll}
+		\toprule
+		\textbf{Register} & \textbf{Source} & \textbf{Set} \\
+		\midrule
+		\reg{30h}/\reg{31h} & Master & \db{0} \\
+		\reg{32h}/\reg{33h} & Voice & \db{0} \\
+		\reg{34h}/\reg{35h} & FM & \db{0} \\
+		\reg{3Bh} & PC speaker, bits 7--6 & minimum, \db{-18} \\
+		\reg{3Ch} & Output switches & none (CD, line, mic off) \\
+		\reg{41h}/\reg{42h} & Output gain, bits 7--6 & $\times1$ \\
+		\reg{44h}/\reg{45h} & Treble, bits 7--4 & 8, flat (when present) \\
+		\reg{46h}/\reg{47h} & Bass & 8, flat (when present) \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+SB16 emulations (the SB Live! DOS driver) leave the tone controls out and
+read back whatever is written; they are set only when they answer.
+
+\section{ESS ES18xx}
+
+The SB Pro view hides the mutes; the extended registers are set after it.
+Volumes are left/right nibbles.
+
+\begin{center}
+	\begin{tabular}{llll}
+		\toprule
+		\textbf{Register} & \textbf{Source} & \textbf{Set} \\
+		\midrule
+		\reg{60h}/\reg{62h} & Master, bits 5--0, bit 6 mute & 3Fh, maximum \\
+		\reg{36h} & FM (music DAC), 8 = \db{0} & 88h \\
+		\reg{14h} & Audio 1 (DSP), 14 = \db{0} & EEh \\
+		\reg{38h}, \reg{3Ah}, \reg{3Eh}, \reg{1Ah}, \reg{6Dh} & CD, aux, line, mic, mono in & 00h \\
+		\reg{3Ch} & PC speaker, bits 2--0 & 0 \\
+		\reg{7Dh} & Bit 0: mono in after master & 0 \\
+		\reg{50h} & Bit 3: 3-D effect & off \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+\section{Crystal CS4236/CS4237B}
+
+These chips (the Orpheus II has a CS4237B) carry an SB Pro DSP and a WSS
+codec that share the IRQ and DMA. The card switches between SB and WSS mode
+by itself as either side is accessed, and in SB mode it writes the SB Pro
+mixer levels into the codec's own registers. \file{CRYSTAL.C} reads the
+codec to see what reaches the output.
+
+\paragraph{Access.} The codec starts at WSSbase, usually \reg{534h}: R0 the
+index (bit 7 busy), R1 the data, I0--I31 behind them. It is found by its
+IDs: I12 bits 3--0 read 1010b, I25 reads 00011b in MODE 2 or 3, X25 gives
+the chip and revision. The extended registers X0--X25 need MODE 3 and go
+through I23: \reg{17h} to R0, the X address with XRAE set to R1, then R1 is
+the data. MDF raises the mode to read or write them and puts it back. The
+Control device sits at WSSbase+4 and is accepted when its C1 reads the same
+ID as X25; its Global Status register tells SB or WSS mode.
+
+\paragraph{SB level mapping.} Measured on an Orpheus II, the card writes the
+SB FM level as one value to LINE (X0/X1), the Crystal FM (X6/X7) and the
+wavetable port (X16/X17). Voice maps to I6/I7 on the Crystal FM scale; the
+SB master changes no codec register.
+
+\begin{center}
+	\begin{tabular}{lccccccc}
+		\toprule
+		\textbf{SB FM} & 7 & 6 & 5 & 4 & 3 & 2 & 1 \\
+		\midrule
+		Value & 00h & 02h & 05h & 07h & 0Bh & 0Eh & 12h \\
+		LINE, wavetable (dB) & +12 & +9 & +4.5 & +1.5 & $-4.5$ & $-9$ & $-15$ \\
+		Crystal FM (dB) & 0 & $-3$ & $-7.5$ & $-10.5$ & $-16.5$ & $-21$ & $-27$ \\
+		\bottomrule
+	\end{tabular}
+\end{center}
+
+FM 0 sets the mute bits. No SB level gives LINE or the wavetable port
+\db{0}.
+
+\paragraph{FM synth input.} The Orpheus II's YMF289 comes in through the
+wavetable port: setting LINE to \db{0} left its level in the capture
+unchanged, the wavetable port moved it \db{12}. Right before playing, MDF
+writes the wavetable port gain to 001000b (\db{0}), keeps its mute bit, and
+puts the original back at exit. The card writes its SB levels into the codec
+again on every DSP command (reset, speaker on or off, time constant), not on
+SB mixer or FM writes, so the write comes after the setup's last DSP
+command. The FM sections play at \db{0}; the PCM sections leave it at the SB
+level.
+
+\paragraph{SRS 3D.} Control registers C2 (space and center, \db{1.5} steps)
+and C3 (bit 7 3D on, bit 6 mono-to-stereo). With it on, one-channel tones
+spread into both channels and get louder, the highs rise and the noise floor
+with them. MDF clears both bits with the mixer setup and restores C3 at exit;
+with \texttt{/K} it stays on, is reported, and the capture is watermarked as
+unverified.
+
+\paragraph{16-bit.} The codec takes the classic WSS registers at its base,
+so \file{WSS.C} plays the 16-bit section through it, at WSS base
+WSSbase$-$4 and on BLASTER I and D, without \texttt{/W}. Measured on the
+Orpheus II at \hz{44102.7}, with the same offset as its other clocks.
+
+\section{Without a mixer}
+
+The SB 1.x/2.0 and the Game Blaster have a volume knob only; they count as
+verified, and the knob is left to the user.
+
+%==========================================================================
+\chapter{Building}
+
+The program is built with Open Watcom and \fn{wmake}, 16-bit tools,
+targeting the 8086 instruction set (\reg{-0}) with FPU calls (\reg{-fpi})
+and the medium memory model (\reg{-mm}): far code, a single 64 KB data
+segment. The code is over 64 KB with CMS, ADPCM and MIDI, the data is
+not: about 52 KB with the 8 KB stack. The DMA buffers come from DOS
+outside the data segment (section~\ref{sec:dmamem}), and the log's
+buffer is a far segment of its own.
+
+From the folder with \file{MAKEFILE}:
+\begin{verbatim}
+wmake            builds MDF.EXE, objects in BUILD
+wmake DEBUG=1    with debug information, after wmake clean
+wmake clean      removes BUILD's objects and MDF.EXE
+\end{verbatim}
+
+The version is in \file{INCLUDE\textbackslash VERSION.H}, the one place
+for it: the banner and the MT-32's display take it from there.
+
+% Tools: which ones ship is decided at release, MKPIF and MIXDUMP among them
+Two tools in \file{TOOLS} are built and run on a modern machine.
+\file{GENSWEEP.C} generates the FM sweep tables. \file{CHKPROF.C} checks
+a profile: that each clock points at a block of its own types, that
+every block belongs to a clock, the \reg{[CLKID]} entries, and that the
+frames add up to the number MDF prints as expected. The sequences in
+\file{MDF.C}, \file{SB2SEQ.C} and \file{MIDISEQ.C} and their profiles are
+written by hand, one from the other, so it is run after any change to
+either:
+
+\begin{verbatim}
+chkprof mdfblocks-msdos.mfn 8600
+chkprof mdfblocks-msdos-cms.mfn 6719 4
+chkprof mdfblocks-msdos-midi-gm.mfn 4080
+chkprof mdfblocks-msdos-midi-mt32.mfn 5860
+\end{verbatim}
+
+The last number on the CMS line is the frames that sequence plays before
+its first pulse, which are not in the profile.
+
+%==========================================================================
+\appendix
+
+\chapter*{Thanks}
+\addcontentsline{toc}{chapter}{Thanks}
+
+\begin{itemize}
+	\item h0laPlaneta for helping acquire a lot of hardware.
+	\item Chris from Displaced Gamers, for testing.
+	\item Paco MSX, for helping acquire hardware.
+	\item Omar Lira, for testing the SB Pro.
+\end{itemize}
+
+\chapter{Sources}
+
+\begin{itemize}
+	\item Creative Labs, \emph{Sound Blaster Series Hardware Programming
+	Guide}: DSP commands, mixer, ADPCM.
+	\url{https://pdos.csail.mit.edu/6.828/2017/readings/hardware/SoundBlaster.pdf}
+	\item ESS Technology, \emph{ES1869 Data Sheet}: Extended mode and mixer.\\
+	\url{https://www.philscomputerlab.com/uploads/3/7/2/3/37231621/es1869techmanual.pdf}
+	\item Cirrus Logic, \emph{CS4237B Data Sheet} (DS213PP4): WSS, extended and
+	control registers, SRS.
+	\item Yamaha, \emph{YMF715E (OPL3-SA3) Data Sheet}: control registers and the WSS codec.
+	\url{https://theretroweb.com/chips/6084}
+	\item Creative Labs, \emph{CMS / Game Blaster programming information}, and
+	the Philips SAA1099 data sheet.
+	\item Intel 8237A, 8253/8254 and 8259A data sheets.
+	\item DOSBox-X, \file{src/hardware/sblaster.cpp}:\\ ADPCM decoder tables.
+	\url{https://github.com/joncampbell123/dosbox-x}
+	\item MDFourier, \emph{Audio Equipment Test Profile}: validating the
+	recording interface. \url{https://junkerhq.net/MDFourier}
+	\item Nerdly Pleasures, OPL2/3 frequency differences.
+	\url{https://nerdlypleasures.blogspot.com/2018/01/opl23-frequency-1hz-ish-difference.html}
+\end{itemize}
+
+\end{document}
