@@ -42,14 +42,14 @@ MDFourier manual} explains every option and graph in detail.\\
 	plays. For DOS:
 	\begin{center}
 		\small
-		\begin{tabular}{ll}
+		\begin{tabular}{lll}
 			\toprule
-			\textbf{Sequence} & \textbf{Profile} \\
+			\textbf{Sequence} & \textbf{Profile} & \textbf{File} \\
 			\midrule
-			FM and PCM (\reg{MDF}) & \reg{mdfblocks-msdos.mfn} \\
-			CMS and ADPCM (\reg{MDF /C}) & \reg{mdfblocks-msdos-cms.mfn} \\
-			MIDI, GM set (\reg{MDF /M}) & \reg{mdfblocks-msdos-midi-gm.mfn} \\
-			MIDI, MT-32 set (\reg{MDF /MT}) & \reg{mdfblocks-msdos-midi-mt32.mfn} \\
+			FM and PCM (\reg{MDF}) & DOS: Sound Blaster FM and PCM & \reg{mdfblocks-msdos.mfn} \\
+			CMS (\reg{MDF /C}) & DOS: Sound Blaster 2.0 and CMS & \reg{mdfblocks-msdos-cms.mfn} \\
+			MIDI, GM set (\reg{MDF /M}) & DOS: MIDI GM & \reg{mdfblocks-msdos-midi-gm.mfn} \\
+			MIDI, MT-32 set (\reg{MDF /MT}) & DOS: MIDI MT-32 & \reg{mdfblocks-msdos-midi-mt32.mfn} \\
 			\bottomrule
 		\end{tabular}
 	\end{center}
@@ -64,7 +64,7 @@ MDFourier manual} explains every option and graph in detail.\\
 \begin{itemize}
 	\item Record the line out, at \khz{192}, 24-bit if you can; WAV or
 	FLAC. Start before the sequence and stop after it ends: MDFourier
-	finds the sync pulses at both ends by itself.
+	finds the sync pulses at both ends.
 	\item Set the input level on the loudest part and keep it well below
 	full scale. Clipping shows up as differences that aren't the
 	hardware's.
@@ -75,7 +75,7 @@ MDFourier manual} explains every option and graph in detail.\\
 	off, and compare the recording against the file with the matching
 	profile (\reg{mdfblocksEquipment192.mfn} at \khz{192}).
 	\item Record both files with the same interface and settings when you
-	can, so its own sound is the same in both.
+	can, so the interface sounds the same in both.
 \end{itemize}
 
 \section{Running it}
@@ -85,7 +85,7 @@ MDFourier manual} explains every option and graph in detail.\\
 	\item Select the profile.
 	\item Select the Reference and the Comparison files; you can also drag
 	and drop them onto the window.
-	\item For \reg{-j}, or any other option without its own checkbox, tick
+	\item For \reg{-j}, or any other option without a checkbox, tick
 	\emph{Extra Commands} and type it in the field next to it: \reg{-j},
 	or several separated by spaces, such as \reg{-j -B}.
 	\item Click \emph{Execute}. The window shows MDFourier's output as it
@@ -93,7 +93,7 @@ MDFourier manual} explains every option and graph in detail.\\
 	\item \emph{Open Results} opens the folder with the graphs.
 \end{enumerate}
 The \emph{Align Transform to 1Hz} checkbox is \reg{-z}; \reg{-j} turns it
-on by itself.
+on too.
 
 \paragraph{Command line.}
 \begin{verbatim}
@@ -114,10 +114,12 @@ The options you'll use most:
 		Reference's, so a pitch difference doesn't show as differences
 		everywhere. Clocks within 0.08 cents are left alone. \\
 		\reg{-B} & You don't want the left and right channels balanced:
-		when the stereo balance itself is what you're checking. \\
-		\reg{-T} & The sync pulses aren't found. \reg{-TTTT} also accepts
-		the shorter pulses of emulated audio, such as an SB Live!'s DOS
-		driver. \\
+		when you're checking the stereo balance. \\
+		\reg{-T} & The sync pulses aren't found. MDFourier falls back to
+		its previous sync detector when the new one fails; \reg{-T} to
+		\reg{-TTTT} loosen that one. \reg{-TTTT} is for emulated audio,
+		such as an SB Live!'s DOS driver. \\
+		\reg{-K} & Use the previous sync detector from the start. \\
 		\reg{-m} & Sync still fails: give the start of each pulse train in
 		samples, \reg{-m r:<start>:<end>} or \reg{c:} for the
 		Comparison. \\
@@ -126,7 +128,10 @@ The options you'll use most:
 		clock, as an FPGA implementation or emulator can. \reg{-R c}
 		corrects the whole Comparison by its duration, \reg{r} the
 		Reference, \reg{b} both. With a profile that measures clocks use
-		\reg{-j} instead, or both when the interface drifts too. \\
+		\reg{-j} instead, or both when the interface drifts too (on DOS,
+		see the last note). \\
+		\reg{-W}, \reg{-L} & White background; graph resolution (\reg{-L 3}
+		is 1920$\times$1080). \\
 		\reg{-v} & Verbose log, for reporting a problem. \\
 		\bottomrule
 	\end{tabular}
@@ -136,12 +141,13 @@ The options you'll use most:
 
 \section{Reading the results}
 
-To view the results go to \reg{MDFResults} by pressing the "Open Reults" button, they are in a folder for the profile and one for the pair of files. The log, \reg{Log\_Reference\_vs\_Comparison.txt}, is
+Results go to \reg{MDFResults}, in a folder for the profile and one for
+the pair of files. The log, \reg{Log\_Reference\_vs\_Comparison.txt}, is
 next to the graphs.
 
 \subsection{The log}
 
-It says what MDFourier found before it compared anything:
+Read it first. It says what MDFourier found before it compared anything:
 {\small
 \begin{verbatim}
  - Reference identified as: OPL2/3 [187.58 ppm from 49715.9028Hz]
@@ -162,7 +168,9 @@ It says what MDFourier found before it compared anything:
 	\item \textbf{Noise floor and mains hum}: of each file, relative to its
 	loudest tone (dBr).
 	\item \textbf{Warnings}: a missing tone, a sync problem, a duration
-	difference. Each says what to try.
+	difference. Each says what to try. A sync line saying the frame count
+	is uncertain means the alignment can be off: give the pulse trains
+	with \reg{-m}.
 \end{itemize}
 
 \subsection{The summary graph}
@@ -205,7 +213,8 @@ that makes a trend easier to follow.
 		\reg{PHASE\_DIFF} & Phase differences for the tones both share, after
 		removing the delay between the files. \\
 		\reg{SEP} & Channel separation for the left, right and both steps of
-		each separation block, and whether a file's channels are swapped. \\
+		each separation block, and whether the Comparison's channels are
+		swapped against the Reference. \\
 		\reg{CLK} & The clock tones of both files. \\
 		\reg{TD} (Waveforms) & The samples of the sync pulses and selected
 		blocks: check here that both files were aligned. \\
@@ -223,7 +232,7 @@ that makes a trend easier to follow.
 \section{Things to keep in mind}
 
 \begin{itemize}
-	\item Differences are relative: each file is normalized to its own
+	\item Differences are relative: each file is normalized to its
 	loudest tone, so overall volume doesn't show. Left and right levels
 	are in the imbalance line.
 	\item Two takes of the same hardware never match perfectly. Compare
@@ -233,7 +242,7 @@ that makes a trend easier to follow.
 	card that has none, is skipped and noted in the log.
 	\item \reg{-j} and \reg{-R} compare a supposition: how both would
 	compare at the same pitch. The graphs then show the timbre; the pitch
-	difference itself is in the log, in cents.
+	difference is in the log, in cents.
 	\item On DOS the frame rate comes from the VGA card and the PC's
 	timer, not from the sound chips, so two PCs give recordings of
 	slightly different length at the same pitch. When MDFourier reports
@@ -250,8 +259,7 @@ that makes a trend easier to follow.
 	\href{https://junkerhq.net/MDFourier/mdfourier.html}{HTML}.
 	\item \href{https://junkerhq.net/MDFourier/files/AudioEquipmentFiles.zip}{Audio
 	Equipment test files}.
-	\item MDF for DOS: its own manual, \emph{MDFourier for DOS}, comes with
-	the program.
+	\item MDF for DOS comes with its manual, \emph{MDFourier for DOS}.
 	\item \href{https://github.com/ArtemioUrbina/MDFourier}{Source code}.
 \end{itemize}
 
