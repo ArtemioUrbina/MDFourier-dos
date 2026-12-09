@@ -10,10 +10,8 @@
 #define VGA_STATUS_PORT 0x3DA
 #define VGA_VRETRACE    0x08
 
-/* Interrupts off before the retrace.
- * Longest ISR in tests was ~290 us measured
- * on a 486@66Mhz with EMM386 this will probably
- * change in the future */
+/* Interrupts off 2 ms before the retrace: the longest ISR measured was
+ * ~290 us (486 at 66 MHz, EMM386) */
 #define WINDOW_CLK      PIT_US_TO_CLK(2000UL)
 
 /* Frame tolerance */

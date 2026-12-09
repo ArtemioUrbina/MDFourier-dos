@@ -1,19 +1,10 @@
 /*
- * Yamaha OPL3-SAx (YMF711 OPL3-SA2, YMF715 OPL3-SA3) and similar
- *
- * A DSP 3.01 for Sound Blaster Pro and WSS codec at its own ports. 
- * 16-bit plays through the codec (WSS.C).
- *
- * Control registers (CTRL base, usually 370h) hold the master
- * volume for every source, the MIC, the 3D enhancement and the
- * hardware volume buttons.
- * 
- * Since they are not available through the SB Pro mixer, we set them
- * for playback and restored at exit like the others
- *
- * Source: Yamaha YMF715E (OPL3-SA3) data sheet https://theretroweb.com/chips/6084
- * 
- * SA3 functions were taken form teh data sheet and have not been tested yet
+ * Yamaha OPL3-SAx (YMF711 OPL3-SA2, YMF715 OPL3-SA3). A DSP 3.01 and a
+ * WSS codec at their own ports, 16-bit through the codec (WSS.C).
+ * The control registers (usually 370h) hold master, mic, 3D and the
+ * volume buttons, outside the SB Pro mixer: we set them for capture and
+ * put them back at exit. SA3 registers are from the data sheet, untested.
+ * Yamaha YMF715E (OPL3-SA3) data sheet https://theretroweb.com/chips/6084
  */
 
 #include <stdio.h>

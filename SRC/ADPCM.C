@@ -19,8 +19,7 @@
  * pcm_adpcm_probe() tries first. We encode against the decoder itself,
  * picking the code that lands closest to the sine. Decoder tables from
  * DOSBox-X, from real hardware.
- * One rate for all, 10000 Hz (TC 156). Measured: SB 2.0 10001 Hz, SB16
- * 9958 Hz, the clock tone shows it.
+ * One rate for all, 10000 Hz (TC 156), the clock tone shows each card's.
  */
 
 #define ADPCM_TC        156

@@ -3,8 +3,8 @@
 #include "profile.h"
 
 /* Roles and note ranges from the MT-32 music of Loom, Monkey Island,
- * Silpheed, Castlevania and Dune. Crash and open hi-hat go first, as
- * fifth the crash still rang at -70 dBr in the closing Silence. GS
+ * Silpheed, Castlevania and Dune. Crash and open hi-hat go first: played
+ * fifth, the crash still rang at -70 dBr into the closing Silence. GS
  * synths play the MT-32 set from their MT-32 map (bank 127) */
 midi_set_t midi_sets[MIDISET_COUNT] = {
     { "GM", "GM", PROFILE_GM_NAME, PROFILE_GM_FILE, {

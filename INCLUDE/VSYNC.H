@@ -17,12 +17,9 @@ typedef struct {
  * Needs pit_init() */
 int vsync_calibrate(double *hz);
 
-/*
- * Locks to the VGA vertical retrace. 
- * During playback we disable interrupts for ~2 ms before each
- * retrace until the next vsync_wait() so no ISR can, well, interrupt.
- * vsync_begin() and vsync_wait() return right after a retrace, with
- * interrupts disabled until the next wait or vsync_end() */
+/* Locks to the VGA retrace. Interrupts are off from ~2 ms before each
+ * edge until the next vsync_wait() or vsync_end(), so no ISR delays the
+ * commands after it. Both return right after the edge */
 void vsync_begin();
 void vsync_wait();
 void vsync_end(vsync_stats_t *stats);

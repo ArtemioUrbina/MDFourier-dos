@@ -1,7 +1,6 @@
 /*
- * PCM through the SB DSP: 8-bit mono, high-speed on DSP 2.01 and up,
- * 8-bit stereo on DSP 3.xx and 4.xx. Stereo and 16-bit in PCMX.C, ADPCM
- * in ADPCM.C.
+ * PCM through the SB DSP: 8-bit mono, high-speed on DSP 2.01 and up.
+ * Stereo and 16-bit in PCMX.C, ADPCM in ADPCM.C.
  * Every tone starts with one DSP command right after a frame edge. The
  * next tone is built a chunk per frame while one plays, a whole tone
  * takes longer than a frame on a 486. We count one IRQ per transfer.
@@ -104,7 +103,6 @@ void pcm_unhook() {
     irq_hook_remove(&pcm_sb_hook);
 }
 
-/* ---- 8237 ---- */
 /* ---- DSP ---- */
 
 void pcm_build_tables() {

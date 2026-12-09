@@ -35,11 +35,11 @@
 #define EXIT_OK         0   /* sequence complete, capture usable */
 #define EXIT_USAGE      1   /* bad command line */
 #define EXIT_WINDOWS    2   /* running under Windows NT, 2000 or XP */
-#define EXIT_NO_VGA     3   /* no OPL at 388h, or no CMS with /C */
+#define EXIT_NO_VGA     3   /* no usable vertical retrace */
 #define EXIT_NO_FM      4   /* no OPL2/OPL3 at 0x388, CMS sequence: no CMS either */
 #define EXIT_ABORTED    5   /* ESC pressed */
 #define EXIT_BAD_FRAMES 6   /* frame out of tolerance, discard */
-#define EXIT_WSS        7   /* DSP on another IRQ than BLASTER I */
+#define EXIT_WSS        7   /* WSS codec found, /W needed */
 #define EXIT_BAD_IRQ    8   /* the DSP raises another IRQ than BLASTER I */
 #define EXIT_NO_MIDI    9   /* /M: no MPU-401 answered */
 

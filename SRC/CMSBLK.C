@@ -234,7 +234,7 @@ void cmsblk_stack_on(void *context, int step) {
     }
 }
 
-/* ---- Chord: all six voices, C major over three octaves ---- */
+/* ---- Chord: C major over three octaves, six voices on each chip ---- */
 
 uint8_t cmsblk_chord_oct[6]  = { 2, 2, 2, 3, 3, 4 };
 uint8_t cmsblk_chord_freq[6] = { 83, 172, 226, 83, 172, 83 };

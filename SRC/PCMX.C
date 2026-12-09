@@ -31,7 +31,7 @@
  *   measured (ESS.C). WSS codec, OPL3-SAx and Crystal (WSS.C).
  *
  * The rate goes with every transfer. A frame is one sample per channel,
- * left first on every card measured.
+ * left first, as the SB16 and ES1869 data sheets say.
  */
 
 #define DSP_RATE_OUT    0x41    /* DSP 4.xx output rate, high byte first */

@@ -16,7 +16,7 @@
 #define WM_FRAMES       10
 #define SINE_FRAMES     10
 #define STEP_FRAMES     20
-/* The LFOs run freely and can't be reset. Compare as waveforms atm */
+/* The LFOs run freely and can't be reset, compared as waveforms */
 #define TREMOLO_FRAMES  70
 #define VIBRATO_FRAMES  70
 #define PCMCLK_FRAMES   60
@@ -172,7 +172,7 @@ int mdf_run_full_test(caps_t *caps) {
     /* Sync */
     fmblk_pulse_train();
 
-    /* CHIPID */
+    /* FM_CHIPID */
     mdf_gap(SILENCE_FRAMES, PREP_NONE);
     fmblk_tone(CHIPID_FRAMES);
 
@@ -180,38 +180,38 @@ int mdf_run_full_test(caps_t *caps) {
     mdf_gap(SILENCE_FRAMES, caps->mixer_ok ? PREP_WM_OK : PREP_WM_BAD);
     fmblk_tone(WM_FRAMES);
 
-    /* FM */
+    /* FM_Sweep */
     mdf_gap(SILENCE_FRAMES, PREP_FM);
     fmblk_sweep(SWEEP_FRAMES, 1);
     seq_silence(DECAY_FRAMES);
 
-    /* SINE */
+    /* FM_Sine */
     mdf_gap(SILENCE_FRAMES, PREP_SINE);
     fmblk_sine_sweep(SINE_FRAMES);
     seq_silence(DECAY_FRAMES);
 
-    /* DEPTH */
+    /* FM_Depth */
     mdf_gap(SILENCE_FRAMES, PREP_DEPTH);
     fmblk_steps(FMBLK_DEPTH, FMBLK_DEPTH_STEPS, STEP_FRAMES);
 
-    /* FEEDBACK, FEEDBACK7 */
+    /* FM_Feedback, FM_Feedback_7 */
     mdf_gap(SILENCE_FRAMES, PREP_FEEDBACK);
     fmblk_steps(FMBLK_FEEDBACK, FMBLK_FEEDBACK_STEPS, STEP_FRAMES);
 
-    /* LEVEL */
+    /* FM_Level */
     mdf_gap(SILENCE_FRAMES, PREP_SINE);
     fmblk_steps(FMBLK_LEVEL, FMBLK_LEVEL_STEPS, STEP_FRAMES);
 
-    /* TREMOLO & VIBRATO with SINE instrument */
+    /* FM_Tremolo, FM_Vibrato, SINE instrument */
     mdf_gap(SILENCE_FRAMES, PREP_SINE);
     fmblk_steps(FMBLK_TREMOLO, FMBLK_TREMOLO_STEPS, TREMOLO_FRAMES);
     fmblk_steps(FMBLK_VIBRATO, FMBLK_VIBRATO_STEPS, VIBRATO_FRAMES);
 
-    /* WAVE */
+    /* FM_Wave */
     mdf_gap(SILENCE_FRAMES, PREP_SINE);
     fmblk_steps(FMBLK_WAVE, FMBLK_WAVE_STEPS, STEP_FRAMES);
 
-    /* FM SEPARATION: left, right, both */
+    /* FM_Sep: left, right, both */
     mdf_gap(SILENCE_FRAMES, PREP_SINE);
     fmblk_separation(STEP_FRAMES);
 
@@ -219,24 +219,24 @@ int mdf_run_full_test(caps_t *caps) {
     if (!seq_stopped())
         pcm_prepare();
 
-    /* PCMCLK: rate / 8 */
+    /* PCM_8_M_CLK: rate / 8 */
     mdf_gap(SILENCE_FRAMES, PREP_PCM_CLOCK);
     pcmblk_clock(PCMCLK_FRAMES);
 
-    /* PCMIDLE: speaker on, nothing playing */
+    /* PCM_8_M_Idle: speaker on, nothing playing */
     pcm_step_fill(PCM_SWEEP, 0, 0, PCMSINE_FRAMES);
     seq_silence(PCMIDLE_FRAMES);
 
-    /* PCMSINE */
+    /* PCM_8_M_Sine */
     pcmblk_steps(PCM_SWEEP, PCM_SWEEP_STEPS, PCMSINE_FRAMES);
 
-    /* PCMLEVEL */
+    /* PCM_8_M_Level */
     pcm_step_fill(PCM_LEVEL, 0, 0, PCMLEVEL_FRAMES);
     mdf_gap(SILENCE_FRAMES, PREP_NONE);
     pcmblk_steps(PCM_LEVEL, PCM_LEVEL_STEPS, PCMLEVEL_FRAMES);
 
-    /* PCMSINE's upper half again, filter off, same type so MDFourier
-     * overlays both */
+    /* PCM_8_M_Sine_NF: the sweep's upper half again, filter off, same
+     * type so MDFourier overlays both */
     pcm_step_fill(PCM_SWEEP_NF, 0, 0, PCMSINE_FRAMES);
     mdf_filter(0);
     mdf_gap(SILENCE_FRAMES, PREP_NONE);

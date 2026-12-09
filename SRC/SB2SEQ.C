@@ -213,14 +213,14 @@ int sb2seq_run(caps_t *caps) {
     seq_silence(SILENCE_FRAMES);
     sb2seq_tone(WM_FRAMES);
 
-    /* FMCLK: chip ID */
+    /* FM_CHIPID */
     sb2seq_gap(PAD_FRAMES, PREP_FM_REF);
     if (sb2seq_fm)
         fmblk_tone(CLK_FRAMES);
     else
         seq_silence(CLK_FRAMES);
 
-    /* FM: every 4th note of the sweep */
+    /* FM_Sweep: every 4th note */
     sb2seq_gap(PAD_FRAMES, PREP_FM_SWEEP);
     if (sb2seq_fm)
         fmblk_sweep(FM_STEP_FRAMES, FM_SWEEP_STRIDE);
@@ -228,11 +228,11 @@ int sb2seq_run(caps_t *caps) {
         sb2seq_filler(fmblk_sweep_steps(FM_SWEEP_STRIDE), FM_STEP_FRAMES);
     seq_silence(DECAY_FRAMES);
 
-    /* FM LEVEL */
+    /* FM_Level */
     sb2seq_gap(SILENCE_FRAMES, PREP_FM_SINE);
     sb2seq_fm_steps(FMBLK_LEVEL, FMBLK_LEVEL_STEPS, FM_STEP_FRAMES);
 
-    /* FM SEPARATION: left, right, both */
+    /* FM_Sep: left, right, both */
     sb2seq_gap(SILENCE_FRAMES, PREP_FM_SINE);
     if (sb2seq_fm)
         fmblk_separation(FM_STEP_FRAMES);
@@ -268,7 +268,7 @@ int sb2seq_run(caps_t *caps) {
     else
         sb2seq_filler(1, CHORD_FRAMES);
 
-    /* ADPCMCLK: 4-bit at rate / 8. Speaker on at its start, the SB
+    /* ADPCM_CLK: 4-bit at rate / 8. Speaker on at its start, the SB
      * 1.x/2.0 takes up to ~112 ms */
     if (!seq_stopped()) {
         pcm_prepare();
@@ -280,27 +280,27 @@ int sb2seq_run(caps_t *caps) {
     else
         seq_silence(CLK_FRAMES);
 
-    /* ADPCM4, ADPCM3 (2.6-bit), ADPCM2. Before the 8-bit PCM: their
+    /* ADPCM_4, ADPCM_3 (2.6-bit), ADPCM_2. Before the 8-bit PCM: their
      * distortion reaches the sync frequency, the last block stays clean */
     sb2seq_adpcm_format(PCM_ADPCM4);
     sb2seq_adpcm_format(PCM_ADPCM3);
     sb2seq_adpcm_format(PCM_ADPCM2);
 
-    /* PCMCLK: rate / 8 */
+    /* PCM_8_M_CLK: rate / 8 */
     sb2seq_gap(PAD_FRAMES, PREP_PCM_CLOCK);
     if (sb2seq_pcm)
         pcmblk_clock(CLK_FRAMES);
     else
         seq_silence(CLK_FRAMES);
 
-    /* PCMIDLE: speaker on, nothing playing */
+    /* PCM_8_M_Idle: speaker on, nothing playing */
     pcm_step_fill(PCM_SWEEP, 0, 0, PCMSINE_FRAMES);
     seq_silence(PCMIDLE_FRAMES);
 
-    /* PCMSINE */
+    /* PCM_8_M_Sine */
     sb2seq_pcm_steps(PCM_SWEEP, PCM_SWEEP_STEPS, PCMSINE_FRAMES);
 
-    /* PCMLEVEL */
+    /* PCM_8_M_Level */
     pcm_step_fill(PCM_LEVEL, 0, 0, PCMLEVEL_FRAMES);
     sb2seq_gap(SILENCE_FRAMES, PREP_NONE);
     sb2seq_pcm_steps(PCM_LEVEL, PCM_LEVEL_STEPS, PCMLEVEL_FRAMES);

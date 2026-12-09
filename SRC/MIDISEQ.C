@@ -14,18 +14,19 @@
  *   Sync        10 pulses of the tone at C8, one frame on, one off
  *   Padding, Silence
  *   MIDICLK     the tone at A5, the tuning
- *   ToneSweep   30 notes, A0 to C8
- *   ToneLevel   A4, velocity 127 down to 71
- *   TonePan     A4 left, right, center
+ *   Tone_Sweep  30 notes, A0 to C8
+ *   Tone_Level  A4, velocity 127 down to 71
+ *   Tone_Pan    A4 left, right, center
  *   8 instruments, 8 notes each
  *   CustomCLK   the clock timbre, fixed at C4, MT-32 set
  *   5 games' custom timbres, MT-32 set
  *   Drums       8 hits
  *   Padding, Silence, Sync
  *
- * C8 is the highest note every synth plays, the profile's 6000 Hz finds
- * it. Pulses are one frame: with two, MDFourier placed an MT-32 train
- * one pulse late.
+ * C8 is the highest note every synth plays. MDFourier finds the pulses
+ * in windows under a millisecond, too coarse to tell it from the
+ * profile's 6000 Hz. Pulses are one frame: with two, MDFourier placed
+ * an MT-32 train one pulse late.
  */
 
 #define MIDISEQ_CHANNEL 1           /* MIDI channel 2 */
@@ -287,7 +288,7 @@ int midiseq_run() {
     }
 
     /* The games' custom timbres, MT-32 set, after the clock that tells
-     * MDFourier they were loaded. Before the drums, their crash rings
+     * MDFourier they were loaded. Before the drums, whose crash rings
      * into what follows */
     if (midiseq_set->custom_clock) {
         midiseq_program_gap(SILENCE_FRAMES, CUSTOM_CLOCK);

@@ -10,25 +10,10 @@
 #define FM_CHANNEL      0
 #define PULSE_COUNT     10
 
-/* OPL3-SAx, OPL3-L, OPL4 run from ~49516 Hz instead of 49716 Hz,
- * so it plays ~24 Hz lower at 6 kHz.
- *
- * Source: https://nerdlypleasures.blogspot.com/2018/01/opl23-frequency-1hz-ish-difference.html
- *
- * Values measured with MDFourier from real hardware, using -j for 1/16 Hz FFT
- * with peak interpolation (validated on a synthetic 6002.30 Hz tone):
- * ========================================================================
- * Card                         Fm Chip     Chip ID Tone    Estimated Clock
- * ========================================================================
- * Soundblaster 2.0 CT1350B     OPL2        6003.2305Hz     49725.4422Hz
- * SoundBlaster 16  CT1740      OPL3        6003.2335Hz     49725.4678Hz
- * SoundBlaster Vibra 16        CQM         6012.7485Hz     49804.2813Hz
- * Yamaha Audician 32 Plus      OPL3-SAx    5978.3358Hz     49519.2370Hz
- * Compaq ES1869                ESS ESFM    5991.0632Hz     49624.6592Hz
- * ESS Solo-1 ES1938            ESS ESFM    5990.1905Hz     49617.4307Hz
- * ========================================================================
- * The SB 2.0 and SB16 FM clocks seem to come from the ISA bus 14.31818 MHz
- * (/ 288 = 49715.9 Hz) so they might follow the PC, not the card.
+/* FM clocks the profile names: OPL2/3 49715.9 Hz, from the ISA 14.31818
+ * MHz / 288 on Creative cards, so it follows the PC. OPL3-SAx and OPL3-L
+ * ~49516 Hz, ESFM ~49625 Hz, CQM ~49804 Hz.
+ * https://nerdlypleasures.blogspot.com/2018/01/opl23-frequency-1hz-ish-difference.html
  */
 
 /* OPL3: left and right on two channels */

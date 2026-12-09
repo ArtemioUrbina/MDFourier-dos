@@ -3,12 +3,8 @@
 
 #include <stdint.h>
 
-/*
- * (49716Hz is the OPL2/3 internal sample rate: 3.579545MHz / 72)
- * Source:
- * (Nerdly Pleasures OPL2/3 frequency writeup, ModdingWiki OPL_chip
- * page, Cosmodoc AdLib Functions reference).
- */
+/* 49716 Hz: the OPL2/3 sample rate, 3.579545 MHz / 72 (Nerdly
+ * Pleasures, ModdingWiki, Cosmodoc) */
 
 #define OPL_MAX_FREQ_HZ 6209u
 

@@ -61,44 +61,37 @@ The `BLASTER` variable is needed for PCM and the mixer. Exit codes, for batch fi
 | 8 | the DSP raises another IRQ than BLASTER I |
 | 9 | `/M`: no MPU-401 answered |
 
-## Current targets / audio cards
+## Tested on
 
-After reading https://nerdlypleasures.blogspot.com/2018/01/opl23-frequency-1hz-ish-difference.html I went into having MDfourier detect and classify the chip using a 6khz tone. The current MDfourier source code can ID and display this.
-
-The values below were measured with MDFourier on real hardware. With `-j` it measures each clock tone with a **1/16 Hz FFT** and peak interpolation, then compares the blocks on 1 Hz bins, as with `-z`. The interpolation was validated against a synthetic **6002.30 Hz** tone.
-
-| Card | FM Chip | Tone | Estimated Clock |
-|---|---|---:|---:|
-| Sound Blaster 2.0 CT1350B | OPL2 | 6002.3139 Hz | 49717.8503 Hz |
-| Sound Blaster 16 CT1740 | OPL3 | 6003.2374 Hz | 49725.4998 Hz |
-| Yamaha Audician 32 Plus | OPL3-SAx | 5978.3547 Hz | 49519.3937 Hz |
-| Compaq ES1869 | ESS ESFM | 5991.0690 Hz | 49624.7075 Hz |
-
-The Orpheus II (CS4237B) plays SB Pro stereo with left and right swapped against an SB16 and an OPL3-SAx, with or without the silent byte before the transfer. MDF records it as the card plays it. Its 16-bit stereo, played through the codec, and its FM come out in order in the same take.
-
-Measured so far, with the findings in the manual: Sound Blaster 2.0 CT1350B with CMS, Sound Blaster Pro 1 CT1330A, SB16 CT1740, SB16 Vibra CT2960, Audician 32 Plus, Compaq ES1869, Orpheus II and SB Live! SB0100; for MIDI, the MT-32, SC-55, SC-88 and MU2000EX. Still to test: ESS Solo-1, Montego II (Vortex 2), Audigy 2 ZS and CMI8738.
+Sound Blaster 2.0 CT1350B with CMS, Sound Blaster Pro 1 CT1330A, SB16 CT1740, SB16 Vibra CT2960, Audician 32 Plus, Compaq ES1869, Orpheus II, Montego II (Vortex 2) and SB Live! SB0100; for MIDI, the MT-32, SC-55, SC-88 and MU2000EX. Still to test: a full run on the ESS Solo-1, the Audigy 2 ZS and the CMI8738.
 
 ## MIDI
 
 `/M` doesn't touch the sound card: MDF only sends MIDI, and the synth line out is recorded. Pick the mode the synth plays natively, the profile tells the synth by its tuning:
 
-- **GM synths**: `/M`. A Yamaha MU2000EX plays XG as GM, `/M` and `/M:XG` come out the same
-- **Roland GS (SC-55, SC-88)**: `/M:GS`. An SC-88 after a GM reset plays 5 cents flat with poor stereo separation
+- **GM and XG synths**: `/M`, or `/M:XG` for XG
+- **Roland GS (SC-55, SC-88)**: `/M:GS`
 - **MT-32, CM-32L, LAPC-I**: `/MT`. A GS synth plays the same sequence from its MT-32 map with `/M:GS,MT32`
 
-Profiles: `DOS: MIDI GM` for the GM set, `DOS: MIDI MT-32` for the MT-32 set.
+Profiles: `DOS: MIDI GM` (`mdfblocks-msdos-midi-gm.mfn`) for the GM set, `DOS: MIDI MT-32` (`mdfblocks-msdos-midi-mt32.mfn`) for the MT-32 set.
 
 Compare takes made in the same mode only: a synth can tune and sound differently in each. In the wrong mode a synth ignores the reset and the capture means nothing.
+
+## Documentation and profiles
+
+- `DOCS/mdfdos.pdf`: the manual. How to record a card and what to look for, then how MDF works and drives each piece of hardware
+- `DOCS/mdfquick/mdfquick.pdf`: a quick guide to comparing two recordings with MDFourier
+- `profiles`: the MDFourier profiles, `mdfblocks-msdos.mfn` (FM and PCM), `mdfblocks-msdos-cms.mfn` (`/C`) and the two MIDI ones
 
 ## MDFourier
 
 MDFourier's description and analysis tools are available here:
 
-http://junkerhq.net/MDFourier
+https://junkerhq.net/MDFourier
 
 ## Build / testing
 
-Builds with the **Open Watcom compiler** and `wmake`, using the **16-bit tools**. The `MAKEFILE` uses the medium memory model: the code is over 64 KB with CMS.
+Builds with the **Open Watcom compiler** and `wmake`, using the **16-bit tools**. The `MAKEFILE` uses the medium memory model: the code is over 64 KB with CMS, ADPCM and MIDI. `wmake` builds `MDF.EXE`; the manual's Building chapter has the details and the profile check.
 
 Needs a 386DX-33 with cache or faster, with the CPU caches enabled: the main sequence ran on a **386DX-33 with 64 KB of cache**. Developed and tested on machines ranging from a **486 DX2 through Pentium III**.
 
@@ -111,6 +104,6 @@ Needs a 386DX-33 with cache or faster, with the CPU caches enabled: the main seq
 
 ## AI assistance
 
-Some of the code and documentation is written after learning using Claude. I am not an expert in DOS programming, amd I have learned a lot over the past months while writting this.
+Some of the code and documentation is written after learning using Claude. I am not an expert in DOS programming, and I have learned a lot over the past months while writing this.
 
 I take the time to read, review and understand every change, rewrite and restructure all the code when needed, and test it on real hardware. My aim is not speed, but understanding and results that are as correct as I can make them.

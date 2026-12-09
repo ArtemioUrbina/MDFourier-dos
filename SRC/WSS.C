@@ -107,7 +107,7 @@ int wss_in_use() {
     return wss_used;
 }
 
-/* ========= IRQ ========= */
+/* ---- IRQ ---- */
 
 void wss_service() {
     if (inp(wss_base + WSS_STATUS) & WSS_STATUS_INT) {

@@ -103,9 +103,7 @@ int opl_dual_detect(uint16_t base) {
     return (left_status & 0xE0) == 0x00;
 }
 
-/*
- * Put the chip in a known state
- */
+/* The chip to a known state */
 void opl_init() {
     uint8_t reg;
 
@@ -131,7 +129,7 @@ void opl_init() {
     /* Let  envelope finish its (now RR=15) release. */
     pit_delay_us(20000);
 
-    /* Everything else to a known value. 0x40 (TL=max) and 0x80 */
+    /* Everything else to a known value, 40h (TL=max) and 80h set above */
     opl_write(0x01, 0x20);              /* WSE on, test bits off */
     opl_write(0x02, 0x00);
     opl_write(0x03, 0x00);

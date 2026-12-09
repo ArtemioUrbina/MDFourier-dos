@@ -43,16 +43,7 @@ int dsp_reset(uint16_t base) {
     return dsp_read(base) == DSP_READY_BYTE;
 }
 
-/* =========================
- * Current Replies:
- * =========================
- * SB 2.0 (CT1350B)     2.02
- * SB16                 4.05
- * Vibra 16             4.13
- * Audician 32 Plus     3.01
- * ES1869               3.01
- * ESS Solo-1           3.01
- */
+/* Major and minor, as each card reports them */
 int dsp_get_version(uint16_t base, dsp_version_t *ver) {
     int major, minor;
 

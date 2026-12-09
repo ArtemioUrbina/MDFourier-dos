@@ -73,8 +73,8 @@ mix_std_t mixer_sb16_std[] = {
     { SB16_PCSPK,      0xC0, 0x00, 0xC0 }   /* minimum, -18 dB */
 };
 
-/* Spli these for when they are present. SB16 emulations (SB Live! SBEINIT doesn´t)
- * leave them out and read whatever is written */
+/* Only where present: SB16 emulations (the SB Live!'s SBEINIT) leave
+ * them out and read back whatever is written */
 mix_std_t mixer_sb16_tone_std[] = {
     { SB16_TREBLE,     0xF0, 0x80, 0xF0 },  /* flat */
     { SB16_TREBLE + 1, 0xF0, 0x80, 0xF0 },

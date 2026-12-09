@@ -109,15 +109,9 @@ void opl_pan_sine(uint8_t channel, uint8_t pan)
 }
 
 
-/*
- * Fnum = freq * 2^(20-Block) / 49716, rounded, lowest Block with Fnum <= 1023.
- *
- * 32-bit only
- * freq << (20-b) can overflow 32 bits for low blocks,
- * but only when Fnum > 1023
- * block is range-checked before shifting:
- *
- */
+/* Fnum = freq * 2^(20-Block) / 49716, rounded, lowest Block with
+ * Fnum <= 1023. freq << (20-b) can overflow 32 bits for low blocks, only
+ * when Fnum > 1023, so the block is checked before the shift */
 #define OPL_BASE_HZ    49716UL
 /* largest freq << (20-b) that still rounds to Fnum <= 1023 */
 #define OPL_FNUM_LIMIT (1024UL * OPL_BASE_HZ - OPL_BASE_HZ / 2 - 1UL)
@@ -216,8 +210,7 @@ void opl_set_instrument(uint8_t channel, opl_instrument_t instrument)
     /* Wave Select Enable */
     opl_write(OPL_TEST_WSE_REG, OPL_TEST_WSE_BIT);
 
-    /* Carrier: shared attack/decay/sustain-level for both
-     * instruments */
+    /* Carrier: attack, decay and sustain shared by every instrument */
     opl_write((uint8_t)(0x20 + car), 0x21); /* sustain-enable, multiple=1 */
     opl_write((uint8_t)(0x40 + car), 0x00); /* KSL=0, TL=0 (max volume) */
     opl_write((uint8_t)(0x60 + car), 0xF0); /* attack=15, decay=0 */
@@ -234,7 +227,7 @@ void opl_set_instrument(uint8_t channel, opl_instrument_t instrument)
         opl_write((uint8_t)(0xE0 + mod), 0x00);
         opl_write((uint8_t)(0xC0 + channel), opl_c0_pan[channel] | 0x00); /* FM, feedback=0 */
     } else if (instrument == OPL_INSTRUMENT_FEEDBACK) {
-        /* Modulator at full level */
+        /* Carrier silent, the modulator is the output */
         opl_write((uint8_t)(0x40 + car), 0x3F);
         opl_write((uint8_t)(0x60 + car), 0x00);
         opl_write((uint8_t)(0x80 + car), 0x0F);
@@ -246,10 +239,8 @@ void opl_set_instrument(uint8_t channel, opl_instrument_t instrument)
         opl_write((uint8_t)(0xE0 + mod), 0x00);
         opl_write((uint8_t)(0xC0 + channel), opl_c0_pan[channel] | 0x01); /* additive, feedback=0 */
     } else if (instrument == OPL_INSTRUMENT_SINE) {
-        /* Release=15 (fastest) */
         opl_write((uint8_t)(0x80 + car), 0x0F); /* sustain level=0, release=15 */
 
-        /* Modulator fully silent */
         opl_write((uint8_t)(0x20 + mod), 0x21);
         opl_write((uint8_t)(0x40 + mod), 0x3F); /* TL=max attenuation */
         opl_write((uint8_t)(0x60 + mod), 0x00); /* attack=0: never sounds */

@@ -41,7 +41,7 @@ int  mixer_sbpro_filter_switched();
 void mixer_sbpro_stereo_on(uint16_t base);
 void mixer_sbpro_stereo_off();
 
-/* Mixer register access, used by pcm.c */
+/* Mixer register access */
 uint8_t mix_read(uint16_t base, uint8_t reg);
 /* ESS ES18xx, by the ID at mixer 0x40 */
 int     mixer_is_ess(uint16_t base);
