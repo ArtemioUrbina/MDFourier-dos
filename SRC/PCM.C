@@ -536,18 +536,23 @@ void pcm_print_report() {
     /* One line if every transfer had its IRQ, the counts in the log and
      * with /V. Counts on screen too when one is missing */
     old_log = log_to(LOG_ALL);
-    if (pcm_counts_ok()) {
+    if (pcm_counts_ok() && pcm_transfers()) {
         log_to(LOG_BRIEF);
         log_printf("  PCM: %u transfers, all completed\n", pcm_transfers());
         log_to(LOG_DETAIL);
     }
 
-    log_printf("  PCM IRQs:");
-    ok  = pcm_print_count(&pcm_count_clock);
-    ok &= pcm_print_count(&pcm_count_steps[PCM_SWEEP]);
-    ok &= pcm_print_count(&pcm_count_steps[PCM_LEVEL]);
-    ok &= pcm_print_count(&pcm_count_steps[PCM_SWEEP_NF]);
-    log_printf("\n");
+    /* Each section's line only once its clock played, a run stopped
+     * earlier leaves no empty ones */
+    ok = 1;
+    if (pcm_count_clock.expected) {
+        log_printf("  PCM IRQs:");
+        ok &= pcm_print_count(&pcm_count_clock);
+        ok &= pcm_print_count(&pcm_count_steps[PCM_SWEEP]);
+        ok &= pcm_print_count(&pcm_count_steps[PCM_LEVEL]);
+        ok &= pcm_print_count(&pcm_count_steps[PCM_SWEEP_NF]);
+        log_printf("\n");
+    }
     if (pcm_count_hs_clock.expected) {
         log_printf("  PCM high-speed IRQs:");
         ok &= pcm_print_count(&pcm_count_hs_clock);

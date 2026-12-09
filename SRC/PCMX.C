@@ -506,14 +506,14 @@ void pcmx_finish() {
 int pcmx_print_report() {
     int ok = 1;
 
-    if (pcmx_stereo_ok) {
+    if (pcmx_stereo_ok && pcmx_counts[PCMX_CLK8].expected) {
         log_printf("  PCM stereo IRQs:");
         ok &= pcm_print_count(&pcmx_counts[PCMX_CLK8]);
         ok &= pcm_print_count(&pcmx_counts[PCMX_SEP8]);
         log_printf("\n");
     }
 
-    if (pcm16) {
+    if (pcm16 && pcmx_counts[PCMX_CLK16].expected) {
         log_printf("  PCM 16-bit IRQs:");
         ok &= pcm_print_count(&pcmx_counts[PCMX_CLK16]);
         ok &= pcm_print_count(&pcmx_counts[PCMX_SWEEP16]);
