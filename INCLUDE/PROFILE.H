@@ -6,7 +6,7 @@
 
 #define PROFILE_MAIN_NAME   "DOS: Sound Blaster FM and PCM"
 #define PROFILE_MAIN_FILE   "mdfblocks-msdos.mfn"
-#define PROFILE_CMS_NAME    "DOS: Sound Blaster 2.0 and CMS"
+#define PROFILE_CMS_NAME    "DOS: Creative CMS and ADPCM"
 #define PROFILE_CMS_FILE    "mdfblocks-msdos-cms.mfn"
 #define PROFILE_GM_NAME     "DOS: MIDI GM"
 #define PROFILE_GM_FILE     "mdfblocks-msdos-midi-gm.mfn"

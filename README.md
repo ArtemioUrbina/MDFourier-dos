@@ -34,7 +34,7 @@ MDF [/C[:port]] [/K] [/L:file] [/M[:mode][,set][,port]] [/MT[:port]] [/R] [/T] [
     [/W:AUTO | /W:OFF | /W:port,irq,dma]
 ```
 
-- `/C` CMS sequence, for the SB 2.0 and Game Blaster, CMS at BLASTER A or the given port (`/C:220`). Runs on any card: a source it lacks gets a filler and its clock block stays silent, so MDFourier skips it
+- `/C` CMS sequence, for the SB 1.x/2.0, the Game Blaster and Creative's ADPCM, CMS at BLASTER A or the given port (`/C:220`). Runs on any card: a source it lacks gets a filler and its clock block stays silent, so MDFourier skips it
 - `/K` keep the current mixer settings
 - `/L` log to this file instead of the first free `MDF000.TXT` to `MDF999.TXT`
 - `/M` MIDI sequence, recorded from the synth output. Mode `GM` (default), `GS`, `XG` or `MT32`, instrument set `GM` or `MT32`, and the MPU-401 port if not BLASTER P or 330: `/M:GS`, `/M:GS,MT32` for a GS synth's MT-32 map, `/M:XG,300`
@@ -63,7 +63,7 @@ The `BLASTER` variable is needed for PCM and the mixer. Exit codes, for batch fi
 
 ## Tested on
 
-Sound Blaster 2.0 CT1350B with CMS, Sound Blaster Pro 1 CT1330A, SB16 CT1740, SB16 Vibra CT2960, Audician 32 Plus, Compaq ES1869, Orpheus II, Montego II (Vortex 2) and SB Live! SB0100; for MIDI, the MT-32, SC-55, SC-88 and MU2000EX. Still to test: a full run on the ESS Solo-1, the Audigy 2 ZS and the CMI8738.
+Sound Blaster 2.0 CT1350B with CMS, Sound Blaster Pro 1 CT1330A, SB16 CT1740, SB16 Vibra CT2960, Audician 32 Plus, Compaq ES1869, Orpheus II, Montego II (Vortex 2), ESS Solo-1 and SB Live! SB0100; for MIDI, the MT-32, SC-55, SC-88 and MU2000EX. Still to test: the Audigy 2 ZS.
 
 ## MIDI
 

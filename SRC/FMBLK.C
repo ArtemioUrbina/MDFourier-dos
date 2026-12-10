@@ -10,9 +10,9 @@
 #define FM_CHANNEL      0
 #define PULSE_COUNT     10
 
-/* FM clocks the profile names: OPL2/3 49715.9 Hz, from the ISA 14.31818
- * MHz / 288 on Creative cards, so it follows the PC. OPL3-SAx and OPL3-L
- * ~49516 Hz, ESFM ~49625 Hz, CQM ~49804 Hz.
+/* FM clocks the profile names: OPL2/3 49715.9 Hz, 14.31818 MHz / 288, on
+ * the SB 2.0 and SB Pro 1 from the ISA bus, so it follows the PC. OPL3-SAx
+ * and OPL3-L ~49516 Hz, ESFM ~49625 Hz, Crystal ~49616 Hz, CQM ~49804 Hz.
  * https://nerdlypleasures.blogspot.com/2018/01/opl23-frequency-1hz-ish-difference.html
  */
 

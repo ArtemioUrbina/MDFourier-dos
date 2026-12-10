@@ -66,7 +66,7 @@ The program can play three sequences, each with a profile for analysis:
 	\item[CMS] option \reg{/C}. The Creative Music System (two Philips
 	SAA1099), FM, Creative's ADPCM and 8-bit mono PCM, for the Sound
 	Blaster 1.x/2.0 and the Game Blaster, and for the ADPCM of later
-	Creative cards. Profile \emph{DOS: Sound Blaster 2.0 and CMS}
+	Creative cards. Profile \emph{DOS: Creative CMS and ADPCM}
 	(\file{mdfblocks-msdos-cms.mfn}), about 96 seconds.
 	\item[MIDI] option \reg{/M}. Tones, instruments and drums to a GM,
 	GS, XG or MT-32 synth through an MPU-401, recorded from the synth.
@@ -623,6 +623,12 @@ that play the tone. FM, block 7 and F-number 989: $2^{13}/989 = 8.283114$
 (section~\ref{sec:fmfreq}). CMS, octave 7 and frequency 213:
 $512 \times (511-213) / 2^7 = 1192$. The PCM clocks repeat every 8 samples.
 
+On DSP 2.xx and 3.xx cards the profile doesn't name the 8-bit mono
+clock; MDFourier gives its measured rate. These DSPs wait for the PC's DMA before each sample, and how long depends on
+the PC, so their rate isn't the card's alone. The high-speed block has
+no such wait and identifies these cards. \reg{-j} uses the measured
+rate, so it corrects 8-bit mono either way.
+
 In the CMS profile all clocks are optional (\reg{o}): when a clock's tone
 is missing in either recording, MDFourier skips that clock's block types.
 
@@ -862,8 +868,9 @@ sides. The reference tone is centered.
 
 \section{Clock}
 
-The OPL2/3 runs from the ISA \khz{14318.18} divided by 288 (\hz{49715.9})
-on Creative cards; the OPL3-SAx and OPL3-L from about \hz{49516}, as
+The OPL2/3 runs from \khz{14318.18} divided by 288 (\hz{49715.9}): on
+the SB 2.0 and SB Pro 1 from the ISA bus, so it follows the PC, on the SB16 from
+the card; the OPL3-SAx and OPL3-L from about \hz{49516}, as
 Nerdly Pleasures found (see Sources); ESS ESFM from about \hz{49625}. The reference tone at block 7, F-number 989 is
 $\mathit{clock} \times 989 / 2^{13}$, \hz{6002.08} at the nominal clock;
 MDFourier multiplies what it measures by $2^{13}/989$, 8.283114, and names
@@ -924,8 +931,8 @@ Blaster's latch.
 
 \paragraph{Frequency.} $f = 7159090 / 512 \times 2^{\mathit{octave}} / (511 - \mathit{freq})$,
 from \hz{27.5} (octave 0, freq 3) to about \khz{7}. On Creative cards the
-SAA1099s run from the ISA \khz{14318.18} divided by 2, \khz{7159.09}, the
-same PC clock as the OPL2/3. The reference tone,
+SAA1099s run from \khz{14318.18} divided by 2, \khz{7159.09}, the same
+clock as the OPL2/3. The reference tone,
 octave 7 and freq 213, is \hz{6005.95}, the clock divided by 1192.
 
 \section{How the blocks play it}
@@ -1161,8 +1168,9 @@ sent to a DSP 3.xx, the version they report.
 
 \paragraph{Rate.} The time constant is $256 - 1000000/\mathit{rate}$.
 8-bit mono uses 211, nominally \hz{22222.2}, but each card rounds it
-differently: an SB16 plays \hz{22050}. ADPCM at time constant 156
-varies the same way. The clock tones measure each card's rate, and with
+differently: an SB16 plays \hz{22050}, and on DSP 2.xx/3.xx cards the
+PC adds a little to each sample. ADPCM at time constant 156 is rounded
+per card too, but doesn't depend on the PC. The clock tones measure each card's rate, and with
 \reg{-j} MDFourier corrects the difference.
 
 \paragraph{Speaker.} On DSP 1.xx/2.xx turning the speaker on takes up to

@@ -47,7 +47,7 @@ MDFourier manual} explains every option and graph in detail.\\
 			\textbf{Sequence} & \textbf{Profile} & \textbf{File} \\
 			\midrule
 			FM and PCM (\reg{MDF}) & DOS: Sound Blaster FM and PCM & \reg{mdfblocks-msdos.mfn} \\
-			CMS (\reg{MDF /C}) & DOS: Sound Blaster 2.0 and CMS & \reg{mdfblocks-msdos-cms.mfn} \\
+			CMS (\reg{MDF /C}) & DOS: Creative CMS and ADPCM & \reg{mdfblocks-msdos-cms.mfn} \\
 			MIDI, GM set (\reg{MDF /M}) & DOS: MIDI GM & \reg{mdfblocks-msdos-midi-gm.mfn} \\
 			MIDI, MT-32 set (\reg{MDF /MT}) & DOS: MIDI MT-32 & \reg{mdfblocks-msdos-midi-mt32.mfn} \\
 			\bottomrule
@@ -162,7 +162,8 @@ Read it first. It says what MDFourier found before it compared anything:
 \begin{itemize}
 	\item \textbf{Clocks}: each one named from the profile, with its
 	offset in ppm. Different clocks between the files mean you want
-	\reg{-j}.
+	\reg{-j}. On DSP 2.xx/3.xx cards 8-bit mono shows only its measured
+	rate: the PC sets it. The high-speed clock identifies the card.
 	\item \textbf{Imbalance}: the level difference between left and
 	right, balanced out unless you use \reg{-B}.
 	\item \textbf{Noise floor and mains hum}: of each file, relative to its

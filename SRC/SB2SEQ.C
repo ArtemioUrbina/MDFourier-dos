@@ -8,7 +8,7 @@
 #include "cms.h"
 
 /*
- * CMS sequence (/C), profile DOS: Sound Blaster 2.0 and CMS
+ * CMS sequence (/C), profile DOS: Creative CMS and ADPCM
  * FM, CMS, 8-bit mono PCM and ADPCM, for the SB 2.0 and earlier, the Game
  * Blaster, and the ADPCM of later cards. Same timeline on every card: a
  * missing source leaves its clock block silent and plays a filler in the
