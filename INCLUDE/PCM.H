@@ -89,6 +89,8 @@ void pcmx_step_start(pcmx_kind_t kind);
 void pcmx_steps_end(pcmx_kind_t kind);
 /* 1 when the card plays that kind, otherwise silent */
 int pcmx_enabled(pcmx_kind_t kind);
+/* What plays, then what doesn't and why; expected when the card can't */
+void pcmx_print_plays(char *plays, char *missing, char *reason, int expected);
 
 /* ---- ADPCM ----
  * Creative's 4, 2.6 and 2-bit at 10000 Hz, every Creative DSP, clones

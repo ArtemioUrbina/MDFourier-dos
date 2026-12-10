@@ -242,6 +242,10 @@ int pcm_init(blaster_cfg_t *cfg, double frame_hz, int extended) {
     if (!found_irq && !host_is_windows())
         log_printf(" PCM: no IRQ seen in a test transfer, check BLASTER I%d and the card's setup\n",
                cfg->irq);
+    /* An SB16 emulation (SB Live!, Audigy) plays the test after we ack it,
+     * then holds back the next IRQ. A reset clears it */
+    if (!found_irq)
+        dsp_reset(sb_base);
 
     /* Slow on a 486 SX, sin() is emulated */
     log_printf(" PCM: building tables...\n");

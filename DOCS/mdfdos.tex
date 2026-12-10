@@ -1210,7 +1210,9 @@ transfer is played with interrupts off, and the IRR is read three times:
 before, while the DSP holds the request, and after acknowledging it. The
 one line that went up and came back down is the card's. A mismatch with BLASTER I stops the
 run (exit code 8). Windows virtualizes the controller, so there it is only
-a note.
+a note. When no line goes up the DSP is reset: an SB16 emulation (SB Live!,
+Audigy) raises the test's IRQ later, after the ack, and would hold back
+the next one.
 
 \section{DMA: the 8237}
 
@@ -1499,7 +1501,7 @@ right at +1.
 	\end{tabular}
 \end{center}
 
-SB16 emulations (the SB Live! DOS driver) leave the tone controls out and
+SB16 emulations (the SB Live! and Audigy DOS drivers) leave the tone controls out and
 read back whatever is written; they are set only when they answer.
 
 \section{ESS ES18xx}

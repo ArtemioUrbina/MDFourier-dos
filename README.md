@@ -18,9 +18,11 @@ MDFourier compares recordings block by block in the frequency domain, so the seq
 2. Keep the recording and the `MDFxxx.TXT` log
 3. Compare two recordings in MDFourier with the matching profile. The quick guide (`DOCS/mdfquick/mdfquick.pdf`) shows how, from the GUI or the command line
 
+The profiles need MDFourier 1.20 or later.
+
 ## What it plays
 
-- **FM**: OPL2, the two OPL2 of the SB Pro 1, OPL3 and OPL3 clones (OPL3-SAx, ESS ESFM)
+- **FM**: OPL2, the two OPL2 of the SB Pro 1, OPL3 and OPL3 clones (OPL3-SAx, ESS ESFM, Yamaha CQM, Crystal FM)
 - **PCM 8-bit mono**: any Sound Blaster DSP, 1.xx and up; at 44 kHz in high-speed mode on DSP 2.01 and up
 - **ADPCM 4, 2.6 and 2-bit**: Creative DSPs 1.xx to 4.xx, in the CMS sequence; probed first, clones may not have it
 - **PCM 8-bit stereo**: DSP 3.xx and 4.xx
@@ -89,12 +91,13 @@ Exit codes, for batch files:
 | Orpheus II (CS4237B) | Crystal FM, OPL3-L | 3.02 |
 | Montego II (Vortex 2) | emulated | 3.02 |
 | SB Live! SB0100 | emulated | |
+| Audigy 2 ZS SB0350 | emulated | 4.13 |
 
 MIDI: Roland MT-32, SC-55 and SC-88, Yamaha MU2000EX.
 
-Still to test: the Audigy 2 ZS.
+PCs: 386DX-33 to Pentium 4.
 
-PCs: 386DX-33 to Pentium III.
+The SB Live! and Audigy 2 ZS play through Creative's DOS SB16 emulation driver. MDFourier needs `-TTTT` to find the sync in their recordings.
 
 ## MIDI
 

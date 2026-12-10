@@ -113,12 +113,12 @@ int main(int argc, char *argv[]) {
         bad_option = 1;
 
     if (bad_option) {
-        log_printf("Usage: MDF [/C[:port]] [/K] [/L:file] [/M[:mode][,set][,port]] [/R]\n"
-               "           [/T] [/V] [/W:AUTO | /W:OFF | /W:port,irq,dma]\n"
+        log_printf("Usage: MDF [/C[:port]] [/K] [/L:file] [/M[:mode][,set][,port]] [/MT[:port]]\n"
+               "           [/R] [/T] [/V] [/W:AUTO | /W:OFF | /W:port,irq,dma]\n"
                "  Needs a 386DX-33 with cache or faster\n"
                "  The mixer levels are set for playback and restored at exit\n"
-               "  /C  CMS sequence: CMS, FM, 8-bit PCM and ADPCM, SB 2.0 and Game Blaster,\n"
-               "      CMS at BLASTER A or /C:220\n"
+               "  /C  CMS sequence: CMS, FM, 8-bit PCM and Creative's ADPCM, for the\n"
+               "      SB 1.x/2.0 and Game Blaster. CMS at BLASTER A or /C:220\n"
                "  /K  keep the current mixer settings and play sequence\n"
                "  /L  log to this file, the first free MDF000.TXT to MDF999.TXT if not\n"
                "      given. Written at exit, the disk isn't used while it plays\n"
@@ -360,17 +360,29 @@ int main(int argc, char *argv[]) {
         return EXIT_BAD_IRQ;
 
     if (cms_mode) {
-        /* Sync comes from FM, or from CMS on a Game Blaster */
+        char plays[40];
+
+        /* What plays, then what doesn't and why, as the main sequence */
         if (caps.pcm) {
             caps.adpcm = pcm_adpcm_probe();
-            log_printf(" PCM: 8-bit mono, %s\n", caps.adpcm ? "ADPCM 4, 2.6 and 2-bit"
-                                                         : "no ADPCM (the DSP ignored its commands)");
+            if (caps.adpcm)
+                log_printf(" PCM: 8-bit mono, ADPCM 4, 2.6 and 2-bit\n");
+            else
+                pcmx_print_plays("8-bit mono", "ADPCM", "the DSP ignored its commands", 1);
         }
-        log_printf(" CMS sequence: FM %s, CMS %s, PCM %s, ADPCM %s, sync from %s\n",
-               caps.fm != CAPS_FM_NONE ? "plays" : "filler",
-               caps.cms != CMS_NONE ? "plays" : "filler",
-               caps.pcm ? "plays" : "filler",
-               caps.adpcm ? "plays" : "filler",
+
+        /* The rest have their reason on their own line. Sync comes from
+         * FM, or from CMS on a Game Blaster */
+        plays[0] = 0;
+        if (caps.fm != CAPS_FM_NONE)
+            strcat(plays, ", FM");
+        if (caps.cms != CMS_NONE)
+            strcat(plays, ", CMS");
+        if (caps.pcm)
+            strcat(plays, ", 8-bit PCM");
+        if (caps.adpcm)
+            strcat(plays, ", ADPCM");
+        log_printf(" CMS sequence: %s, sync from %s\n", plays + 2,
                caps.fm != CAPS_FM_NONE ? "FM" : "CMS");
         if (set_mixer && caps.sbpro_compatible)
             cards_before_play((uint16_t)cfg.port);
