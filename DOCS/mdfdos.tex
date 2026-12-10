@@ -332,9 +332,9 @@ writes a register: it calls the driver that owns it.
 \file{PCMINT.H} is what \file{PCM.C}, \file{PCMX.C} and \file{ADPCM.C}
 share; the sequences see \file{PCM.H}, the 16-bit drivers \file{PCMDRV.H}.
 
-\paragraph{Cards.} The OPL3-SAx and the Crystal codecs need more than the
-SB mixer: a WSS codec for 16-bit, a separate mixer or effects, levels to
-set right before playing. Each is a \fn{card\_t} in \file{CARDDRV.H}, a
+\paragraph{Cards.} The OPL3-SAx and the Crystal codecs need their own
+handling: a WSS codec for 16-bit, a separate mixer or effects, and levels
+to set right before playing. Each is a \fn{card\_t} in \file{CARDDRV.H}, a
 set of hooks with \fn{NULL} where the card has nothing to do:
 
 \begin{center}
@@ -362,9 +362,9 @@ the Crystal, where any codec access switches the card to WSS mode, any SB
 access switches it back, and every DSP command rewrites the codec levels.
 A new card is one more \fn{card\_t} and one more entry in the list.
 
-Everything MDF changes is put back by exit handlers, which run last
-registered first: the Crystal wavetable port, the WSS and DSP IRQ
-vectors, SRS, the SB mixer, the OPL3-SAx. DOS would end the program on
+Exit handlers put back everything MDF changes, last registered first:
+the Crystal wavetable port, the WSS and DSP IRQ vectors, SRS, the SB
+mixer, then the OPL3-SAx. DOS would end the program on
 Ctrl-C or Ctrl-Break without running them, so MDF ignores both; ESC is
 the way to stop it.
 
@@ -868,10 +868,11 @@ sides. The reference tone is centered.
 
 \section{Clock}
 
-The OPL2/3 runs from \khz{14318.18} divided by 288 (\hz{49715.9}): on
-the SB 2.0 and SB Pro 1 from the ISA bus, so it follows the PC, on the SB16 from
-the card; the OPL3-SAx and OPL3-L from about \hz{49516}, as
-Nerdly Pleasures found (see Sources); ESS ESFM from about \hz{49625}. The reference tone at block 7, F-number 989 is
+The OPL2/3 runs from \khz{14318.18} divided by 288 (\hz{49715.9}). On
+the SB 2.0 and SB Pro 1 that clock comes from the ISA bus, so it follows
+the PC; on the SB16 it comes from the card. The OPL3-SAx and OPL3-L run
+from about \hz{49516}, as Nerdly Pleasures found (see Sources), and ESS
+ESFM from about \hz{49625}. The reference tone at block 7, F-number 989 is
 $\mathit{clock} \times 989 / 2^{13}$, \hz{6002.08} at the nominal clock;
 MDFourier multiplies what it measures by $2^{13}/989$, 8.283114, and names
 the chip from where the clock lands.
@@ -1167,9 +1168,9 @@ sent to a DSP 3.xx, the version they report.
 \end{longtable}
 
 \paragraph{Rate.} The time constant is $256 - 1000000/\mathit{rate}$.
-8-bit mono uses 211, nominally \hz{22222.2}, but each card rounds it
-differently: an SB16 plays \hz{22050}, and on DSP 2.xx/3.xx cards the
-PC adds a little to each sample. ADPCM at time constant 156 is rounded
+8-bit mono uses 211, nominally \hz{22222.2}, but each card plays it
+differently: an SB16 at \hz{22050}, and on DSP 2.xx/3.xx cards the PC
+adds a little to each sample. ADPCM at time constant 156 is rounded
 per card too, but doesn't depend on the PC. The clock tones measure each card's rate, and with
 \reg{-j} MDFourier corrects the difference.
 
@@ -1260,8 +1261,8 @@ frame of the gap (rate, DMA); the edge only sends the play command and its
 length.
 
 \paragraph{Counting.} At each start the previous step's IRQ must have
-come. If not, the transfer is stuck: the DMA is masked, the DSP reset, the
-rate and speaker set again. The clock's IRQ may come after its block (a
+come. If not, the transfer is stuck, so MDF masks the DMA, resets the DSP and
+sets the rate and speaker again. The clock's IRQ may come after its block (a
 DOS box or SB16 emulation signals it late) and is counted at the next
 start.
 

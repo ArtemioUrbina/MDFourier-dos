@@ -1,10 +1,24 @@
-# MDFourier for DOS WIP
+# MDFourier for DOS
 
-Currently working on a **16-bit DOS target build** for MDFourier. The decision was cut from 32 bit due to timing issues and aligning the pulses. It runs in real mode, no DOS extender needed. Every note starts on a VGA vertical retrace, so a VGA card is required.
+MDFourier for DOS (MDF) plays a test sequence on DOS sound hardware: FM, PCM, CMS, ADPCM and MIDI synths. Record the line out, then use [MDFourier](https://junkerhq.net/MDFourier) to compare it against another recording of another card, another revision, or an emulator or FPGA.
 
-Pure DOS is the reference. A Windows 3.x/9x DOS box also works, with looser timing and a watermark in the recording. Windows NT, 2000 and XP are refused, they have no access to the hardware.
+MDFourier compares recordings block by block in the frequency domain, so the sequence must play with exact timing: MDF starts and stops every note on the VGA vertical retrace. It's a 16-bit real mode program, so it needs no DOS extender.
 
-It detects and plays using:
+## Requirements
+
+- A 386DX-33 with cache or faster, CPU caches on
+- A VGA card
+- Pure DOS. A Windows 3.x/9x DOS box works with looser timing and a watermark in the recording; NT, 2000 and XP are refused
+- `BLASTER` set, for PCM and the mixer
+- A way to record the line out, ideally 192 kHz 24-bit
+
+## Quick start
+
+1. Start recording the line out, then run `MDF` (or `MDF /C`, `/M`, `/MT`)
+2. Keep the recording and the `MDFxxx.TXT` log
+3. Compare two recordings in MDFourier with the matching profile. The quick guide (`DOCS/mdfquick/mdfquick.pdf`) shows how, from the GUI or the command line
+
+## What it plays
 
 - **FM**: OPL2, the two OPL2 of the SB Pro 1, OPL3 and OPL3 clones (OPL3-SAx, ESS ESFM)
 - **PCM 8-bit mono**: any Sound Blaster DSP, 1.xx and up; at 44 kHz in high-speed mode on DSP 2.01 and up
@@ -46,7 +60,7 @@ MDF [/C[:port]] [/K] [/L:file] [/M[:mode][,set][,port]] [/MT[:port]] [/R] [/T] [
 
 Every run also saves what it printed, with the `/V` details, the date, command line and `BLASTER`, to the first free `MDF000.TXT` to `MDF999.TXT`, or the `/L` file. It's kept in memory and written at exit, so the disk isn't used while the sequence plays.
 
-The `BLASTER` variable is needed for PCM and the mixer. Exit codes, for batch files:
+Exit codes, for batch files:
 
 | Code | Meaning |
 |---:|---|
@@ -63,7 +77,24 @@ The `BLASTER` variable is needed for PCM and the mixer. Exit codes, for batch fi
 
 ## Tested on
 
-Sound Blaster 2.0 CT1350B with CMS, Sound Blaster Pro 1 CT1330A, SB16 CT1740, SB16 Vibra CT2960, Audician 32 Plus, Compaq ES1869, Orpheus II, Montego II (Vortex 2), ESS Solo-1 and SB Live! SB0100; for MIDI, the MT-32, SC-55, SC-88 and MU2000EX. Still to test: the Audigy 2 ZS.
+| Card | FM | DSP |
+|---|---|---|
+| Sound Blaster 2.0 CT1350B, with CMS | OPL2 | 2.02 |
+| Sound Blaster Pro 1 CT1330A | two OPL2 | 3.01 |
+| SB16 CT1740 | OPL3 | 4.05 |
+| SB16 Vibra CT2960 | CQM | 4.13 |
+| Audician 32 Plus | OPL3-SA2 | 3.01 |
+| Compaq ES1869 | ESFM | 3.01 |
+| ESS Solo-1 | ESFM | 3.01 |
+| Orpheus II (CS4237B) | Crystal FM, OPL3-L | 3.02 |
+| Montego II (Vortex 2) | emulated | 3.02 |
+| SB Live! SB0100 | emulated | |
+
+MIDI: Roland MT-32, SC-55 and SC-88, Yamaha MU2000EX.
+
+Still to test: the Audigy 2 ZS.
+
+PCs: 386DX-33 to Pentium III.
 
 ## MIDI
 
@@ -83,17 +114,9 @@ Compare takes made in the same mode only: a synth can tune and sound differently
 - `DOCS/mdfquick/mdfquick.pdf`: a quick guide to comparing two recordings with MDFourier
 - `profiles`: the MDFourier profiles, `mdfblocks-msdos.mfn` (FM and PCM), `mdfblocks-msdos-cms.mfn` (`/C`) and the two MIDI ones
 
-## MDFourier
-
-MDFourier's description and analysis tools are available here:
-
-https://junkerhq.net/MDFourier
-
-## Build / testing
+## Building
 
 Builds with the **Open Watcom compiler** and `wmake`, using the **16-bit tools**. The `MAKEFILE` uses the medium memory model: the code is over 64 KB with CMS, ADPCM and MIDI. `wmake` builds `MDF.EXE`; the manual's Building chapter has the details and the profile check.
-
-Needs a 386DX-33 with cache or faster, with the CPU caches enabled: the main sequence ran on a **386DX-33 with 64 KB of cache**. Developed and tested on machines ranging from a **486 DX2 through Pentium III**.
 
 ## Thanks
 
