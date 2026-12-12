@@ -22,7 +22,7 @@ The profiles need MDFourier 1.20 or later.
 
 ## What it plays
 
-- **FM**: OPL2, the two OPL2 of the SB Pro 1, OPL3 and OPL3 clones (OPL3-SAx, ESS ESFM, Yamaha CQM, Crystal FM)
+- **FM**: OPL2, the two OPL2 of the SB Pro 1, OPL3 and OPL3 clones (OPL3-SAx, ESS ESFM, Creative CQM, Crystal FM)
 - **PCM 8-bit mono**: any Sound Blaster DSP, 1.xx and up; at 44 kHz in high-speed mode on DSP 2.01 and up
 - **ADPCM 4, 2.6 and 2-bit**: Creative DSPs 1.xx to 4.xx, in the CMS sequence; probed first, clones may not have it
 - **PCM 8-bit stereo**: DSP 3.xx and 4.xx
@@ -113,6 +113,7 @@ Compare takes made in the same mode only: a synth can tune and sound differently
 
 ## Documentation and profiles
 
+- A video showing MDF and MDFourier in use: https://youtu.be/6aMCiAA-7N4
 - `DOCS/mdfdos.pdf`: the manual. How to record a card and what to look for, then how MDF works and drives each piece of hardware
 - `DOCS/mdfquick/mdfquick.pdf`: a quick guide to comparing two recordings with MDFourier
 - `profiles`: the MDFourier profiles, `mdfblocks-msdos.mfn` (FM and PCM), `mdfblocks-msdos-cms.mfn` (`/C`) and the two MIDI ones
